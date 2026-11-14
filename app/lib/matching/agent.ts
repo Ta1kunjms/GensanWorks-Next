@@ -16,6 +16,7 @@ import { vacancyFromJob } from "./vacancy-from-job";
 import { TFIDFVectorizer } from "./tfidf-vectorizer";
 import { TFIDFScorer } from "./tfidf-scorer";
 import { skillMapper } from "./skill-taxonomy-mapper";
+import { isEligibleForMatching, type MatchingEligibilityInput } from "./eligibility";
 
 function getGroqPrimaryModel(): string {
   return process.env.GROQ_PRIMARY_MODEL || "openai/gpt-oss-120b";
@@ -308,6 +309,9 @@ export type MatchingErrorCode =
   | "MISSING_DEPENDENCY"
   | "PERSISTENCE_ERROR"
   | "DISABLED"
+  // The job seeker is not in the matching pool (inactive, no consent, or not
+  // "actively_looking"); see ./eligibility.ts. No score is computed or stored.
+  | "NOT_ELIGIBLE"
   // Pilot-mode only: both the configured Groq primary and Groq fallback
   // narrative calls failed, and no Cloudflare/Ollama request was attempted
   // because MATCHING_NARRATIVE_PILOT_MODE resolved to pilot mode. Never
@@ -900,6 +904,12 @@ export async function matchJobToSeeker(job_id: string, jobseeker_id: string, ove
 
   const rawSeeker = seekerResult.value;
   const job = jobResult.value;
+
+  // Same pool rule as batch ranking (DataFetcher): only active, consented,
+  // "actively_looking" job seekers are scored.
+  if (!isEligibleForMatching(rawSeeker as MatchingEligibilityInput)) {
+    return { ok: false, error: { code: "NOT_ELIGIBLE", message: "Job seeker is not eligible for matching" } };
+  }
 
   // STAGE 2: DE-IDENTIFICATION
   const seeker = deidentifyJobseeker(rawSeeker);

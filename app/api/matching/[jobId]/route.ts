@@ -39,6 +39,12 @@ export async function POST(
     });
 
     if (!result.ok) {
+      if (result.error.code === "NOT_ELIGIBLE") {
+        return NextResponse.json(
+          { error: "Job seeker is not eligible for matching (must be active, consented, and Actively Looking)", code: "NOT_ELIGIBLE" },
+          { status: 409 }
+        );
+      }
       return NextResponse.json({ error: "Matching failed", code: result.error.code }, { status: 500 });
     }
 

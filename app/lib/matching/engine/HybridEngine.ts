@@ -64,7 +64,7 @@ export class HybridEngine {
             if (!candidateMap.has(c.id)) candidateMap.set(c.id, c.score);
           });
           
-          // Pilot rule: only active, consented jobseekers who are looking for work.
+          // Pilot rule: only active, consented jobseekers marked "actively_looking".
           const candidateIds = await DataFetcher.filterEligible(Array.from(candidateMap.keys()));
           console.log(`[HybridEngine] Found ${candidateIds.length} candidates in retrieval pass.`);
           if (candidateIds.length === 0) return [];

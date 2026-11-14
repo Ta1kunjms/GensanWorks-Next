@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabase";
 import { sanitizeSearchTerm } from "@/lib/postgrest-safe";
+import { MATCHING_ELIGIBLE_SEEKING_STATUS } from "../eligibility";
 
 export interface RawCandidate {
   id: string;
@@ -103,7 +104,8 @@ export class DataFetcher {
 
   /**
    * Keeps only candidates eligible for matching under the pilot rules: an
-   * active profile, recorded privacy consent, and not marked "not looking".
+   * active profile, recorded privacy consent, and status "actively_looking"
+   * ("open" and "not_looking" are excluded; see ../eligibility.ts).
    */
   static async filterEligible(ids: string[]): Promise<string[]> {
     const unique = Array.from(new Set(ids.filter((id) => UUID_PATTERN.test(id))));
@@ -124,5 +126,5 @@ function eligibleJobseekers() {
     .select('id')
     .eq('is_active', true)
     .not('consent_given_at', 'is', null)
-    .neq('job_seeking_status', 'not_looking');
+    .eq('job_seeking_status', MATCHING_ELIGIBLE_SEEKING_STATUS);
 }
