@@ -1,0 +1,287 @@
+// Explanation contract for the LLM match narrative (adviser review 2026-11,
+// item A4; comments R046, R075). Pure module: no server imports, so the
+// validator can be unit-tested and reused by the evaluation harness.
+//
+// Contract:
+//   - Strengths must cite supplied CANDIDATE evidence by id (C-ids).
+//   - Gaps must cite an explicit VACANCY requirement by id (R-ids) and say
+//     whether the requirement is "unmet" or the evidence is "evidence_missing".
+//   - No gap is required. With no supported gap, gaps = [] and
+//     no_gap_statement is exactly NO_GAP_STATEMENT.
+//   - Suggestions are optional development advice, never requirements.
+// The validator checks (1) schema and (2) grounding separately. It can only
+// check references and a few contradictions; whether each sentence is a fair
+// reading of the cited evidence still needs a human reviewer.
+
+export const NO_GAP_STATEMENT = "No requirement gap established from the supplied information.";
+
+export const RECOMMENDATIONS = ["Strong fit", "Possible fit", "Weak fit", "Flag for review"] as const;
+
+export type Requirement = { id: string; type: "skill" | "education" | "experience"; text: string };
+export type Evidence = {
+  id: string;
+  type: "skill" | "preferred_occupation" | "work_history_title" | "education_level" | "education_course" | "experience" | "language";
+  text: string;
+};
+
+export type ExplanationInput = {
+  job: {
+    title: string;
+    description_summary: string;
+    work_type: string;
+    location: string;
+    requirements: Requirement[];
+  };
+  scores: Record<string, unknown> & { overall: number };
+  candidate: {
+    evidence: Evidence[];
+    work_type_preference?: string;
+    job_seeking_status?: string;
+    logistics_zone?: string;
+  };
+  skill_analysis?: string;
+};
+
+export type StructuredExplanation = {
+  headline: string;
+  narrative: string;
+  summary: string;
+  strengths: Array<{ statement: string; evidence_ids: string[] }>;
+  gaps: Array<{ statement: string; requirement_id: string; status: "unmet" | "evidence_missing" }>;
+  no_gap_statement: string | null;
+  suggestions: string[];
+  data_quality_note: string | null;
+  recommendation: (typeof RECOMMENDATIONS)[number];
+};
+
+export type ValidationReport = {
+  schemaValid: boolean;
+  grounded: boolean;
+  schemaErrors: string[];
+  groundingErrors: string[];
+  inventedPositive: number;
+  inventedNegative: number;
+  suggestionAsRequirement: number;
+};
+
+export type ValidationResult =
+  | { ok: true; value: StructuredExplanation; report: ValidationReport }
+  | { ok: false; report: ValidationReport };
+
+const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+function sameThing(a: string, b: string): boolean {
+  const x = norm(a);
+  const y = norm(b);
+  if (!x || !y) return false;
+  return x === y || (x.length >= 4 && y.includes(x)) || (y.length >= 4 && x.includes(y));
+}
+
+type JobLike = {
+  position_title?: string | null;
+  description?: string | null;
+  work_type?: string | null;
+  main_skill_desired?: string | null;
+  minimum_education_required?: string | null;
+  years_of_experience_required?: number | string | null;
+  employers?: { city?: string | null; province?: string | null } | null;
+};
+
+type SeekerLike = {
+  preferred_occupations: string[];
+  work_type_preference?: string | null;
+  job_seeking_status?: string | null;
+  logistics_zone?: string | null;
+  languages: string[];
+  skills: Array<{ name: string }>;
+  education_level?: string | null;
+  education_course?: string | null;
+  work_history: Array<{ role_title?: string | null }>;
+};
+
+/** Builds the minimized, id-tagged payload sent to the model. No names, contacts or company names. */
+export function buildExplanationInput(
+  job: JobLike,
+  seeker: SeekerLike,
+  scores: Record<string, unknown> & { overall: number },
+  relevantMonths: number,
+  totalMonths: number,
+  skillAnalysis?: string
+): ExplanationInput {
+  const requirements: Requirement[] = [];
+  (job.main_skill_desired ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .forEach((text, i) => requirements.push({ id: `R${i + 1}`, type: "skill", text }));
+  if (job.minimum_education_required && job.minimum_education_required.trim()) {
+    requirements.push({ id: "R-EDU", type: "education", text: job.minimum_education_required.trim() });
+  }
+  const years = Number(job.years_of_experience_required);
+  if (Number.isFinite(years) && years > 0) {
+    requirements.push({ id: "R-EXP", type: "experience", text: `${years} year(s) of experience` });
+  }
+
+  const evidence: Evidence[] = [];
+  let n = 0;
+  const add = (type: Evidence["type"], text: string | null | undefined) => {
+    const t = (text ?? "").trim();
+    if (t && !["not specified", "no data", "unknown"].includes(t.toLowerCase())) evidence.push({ id: `C${++n}`, type, text: t });
+  };
+  seeker.skills.forEach((s) => add("skill", s.name));
+  seeker.preferred_occupations.forEach((p) => add("preferred_occupation", p));
+  seeker.work_history.forEach((w) => add("work_history_title", w.role_title ?? ""));
+  add("education_level", seeker.education_level);
+  add("education_course", seeker.education_course);
+  if (relevantMonths > 0) add("experience", `${relevantMonths} month(s) of experience related to the vacancy title`);
+  if (totalMonths > 0) add("experience", `${totalMonths} month(s) of total work history`);
+  seeker.languages.forEach((l) => add("language", l));
+
+  return {
+    job: {
+      title: job.position_title ?? "",
+      description_summary: (job.description ?? "").substring(0, 300),
+      work_type: job.work_type ?? "full-time",
+      location: `${job.employers?.city ?? ""}, ${job.employers?.province ?? ""}`.trim(),
+      requirements,
+    },
+    scores,
+    candidate: {
+      evidence,
+      work_type_preference: seeker.work_type_preference ?? undefined,
+      job_seeking_status: seeker.job_seeking_status ?? undefined,
+      logistics_zone: seeker.logistics_zone ?? undefined,
+    },
+    ...(skillAnalysis ? { skill_analysis: skillAnalysis } : {}),
+  };
+}
+
+const isStr = (v: unknown): v is string => typeof v === "string";
+const REQUIREMENT_WORDING = /\b(required|requirement|requires|must have|must possess|mandatory|prerequisite)\b/i;
+
+/** Schema check, then grounding check against the exact input sent to the model. */
+export function validateExplanation(raw: unknown, input: ExplanationInput): ValidationResult {
+  const schemaErrors: string[] = [];
+  const groundingErrors: string[] = [];
+  let inventedPositive = 0;
+  let inventedNegative = 0;
+  let suggestionAsRequirement = 0;
+
+  const o = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : null) as Record<string, unknown> | null;
+  if (!o) schemaErrors.push("output is not a JSON object");
+  const get = (k: string) => (o ? o[k] : undefined);
+
+  for (const k of ["headline", "narrative", "summary"]) {
+    if (!isStr(get(k)) || !(get(k) as string).trim()) schemaErrors.push(`${k} must be a non-empty string`);
+  }
+  const strengthsRaw = get("strengths");
+  const gapsRaw = get("gaps");
+  if (!Array.isArray(strengthsRaw)) schemaErrors.push("strengths must be an array");
+  if (!Array.isArray(gapsRaw)) schemaErrors.push("gaps must be an array");
+
+  const strengths: StructuredExplanation["strengths"] = [];
+  for (const [i, s] of (Array.isArray(strengthsRaw) ? strengthsRaw : []).entries()) {
+    const so = s as Record<string, unknown>;
+    if (!so || !isStr(so.statement) || !so.statement.trim() || !Array.isArray(so.evidence_ids) || so.evidence_ids.length === 0 || !so.evidence_ids.every(isStr)) {
+      schemaErrors.push(`strengths[${i}] needs statement and non-empty evidence_ids`);
+      continue;
+    }
+    strengths.push({ statement: so.statement.trim(), evidence_ids: so.evidence_ids as string[] });
+  }
+
+  const gaps: StructuredExplanation["gaps"] = [];
+  for (const [i, g] of (Array.isArray(gapsRaw) ? gapsRaw : []).entries()) {
+    const go = g as Record<string, unknown>;
+    if (!go || !isStr(go.statement) || !go.statement.trim() || !isStr(go.requirement_id) || (go.status !== "unmet" && go.status !== "evidence_missing")) {
+      schemaErrors.push(`gaps[${i}] needs statement, requirement_id and status unmet|evidence_missing`);
+      continue;
+    }
+    gaps.push({ statement: go.statement.trim(), requirement_id: go.requirement_id, status: go.status });
+  }
+
+  const noGap = get("no_gap_statement");
+  if (gaps.length === 0 && Array.isArray(gapsRaw) && gapsRaw.length === 0) {
+    if (noGap !== NO_GAP_STATEMENT) schemaErrors.push(`with no gaps, no_gap_statement must be exactly "${NO_GAP_STATEMENT}"`);
+  } else if (noGap !== null && noGap !== undefined && noGap !== "") {
+    schemaErrors.push("no_gap_statement must be null when gaps are listed");
+  }
+
+  const suggestionsRaw = get("suggestions");
+  if (suggestionsRaw !== undefined && suggestionsRaw !== null && (!Array.isArray(suggestionsRaw) || !suggestionsRaw.every(isStr))) {
+    schemaErrors.push("suggestions must be an array of strings when present");
+  }
+  const suggestions = Array.isArray(suggestionsRaw) ? (suggestionsRaw.filter(isStr) as string[]) : [];
+
+  const dq = get("data_quality_note");
+  if (dq !== null && dq !== undefined && !isStr(dq)) schemaErrors.push("data_quality_note must be a string or null");
+  const rec = get("recommendation");
+  if (!RECOMMENDATIONS.includes(rec as (typeof RECOMMENDATIONS)[number])) schemaErrors.push(`recommendation must be one of ${RECOMMENDATIONS.join(", ")}`);
+
+  // Grounding
+  const evidenceById = new Map(input.candidate.evidence.map((e) => [e.id, e]));
+  const reqById = new Map(input.job.requirements.map((r) => [r.id, r]));
+  const candidateTexts = input.candidate.evidence
+    .filter((e) => e.type === "skill" || e.type === "preferred_occupation" || e.type === "work_history_title" || e.type === "education_course")
+    .map((e) => e.text);
+
+  for (const s of strengths) {
+    const unknown = s.evidence_ids.filter((eid) => !evidenceById.has(eid));
+    if (unknown.length) {
+      inventedPositive++;
+      groundingErrors.push(`strength "${s.statement.slice(0, 60)}" cites unknown evidence ${unknown.join(",")}`);
+    }
+  }
+  for (const g of gaps) {
+    const req = reqById.get(g.requirement_id);
+    if (!req) {
+      inventedNegative++;
+      groundingErrors.push(`gap "${g.statement.slice(0, 60)}" cites unknown requirement ${g.requirement_id}`);
+      continue;
+    }
+    if (req.type === "skill" && candidateTexts.some((t) => sameThing(t, req.text))) {
+      inventedNegative++;
+      groundingErrors.push(`gap on ${req.id} "${req.text}" contradicts candidate evidence that lists it`);
+    }
+  }
+  for (const s of suggestions) {
+    if (REQUIREMENT_WORDING.test(s)) {
+      suggestionAsRequirement++;
+      groundingErrors.push(`suggestion written as a requirement: "${s.slice(0, 60)}"`);
+    }
+  }
+
+  const report: ValidationReport = {
+    schemaValid: schemaErrors.length === 0,
+    grounded: groundingErrors.length === 0,
+    schemaErrors,
+    groundingErrors,
+    inventedPositive,
+    inventedNegative,
+    suggestionAsRequirement,
+  };
+  if (!report.schemaValid || !report.grounded) return { ok: false, report };
+
+  return {
+    ok: true,
+    report,
+    value: {
+      headline: (get("headline") as string).trim(),
+      narrative: (get("narrative") as string).trim(),
+      summary: (get("summary") as string).trim(),
+      strengths,
+      gaps,
+      no_gap_statement: gaps.length === 0 ? NO_GAP_STATEMENT : null,
+      suggestions,
+      data_quality_note: isStr(dq) && dq.trim() ? dq.trim() : null,
+      recommendation: rec as StructuredExplanation["recommendation"],
+    },
+  };
+}
+
+/** Flattens a validated explanation into the stored string arrays (strengths / gaps columns). */
+export function toStoredLists(v: StructuredExplanation): { strengths: string[]; concerns: string[] } {
+  return {
+    strengths: v.strengths.map((s) => s.statement),
+    concerns: v.gaps.length === 0 ? [NO_GAP_STATEMENT] : v.gaps.map((g) => `${g.statement} (${g.status === "unmet" ? "requirement not met" : "evidence missing"})`),
+  };
+}

@@ -34,7 +34,8 @@ export class ExplanationService {
       f1: d.f1 || { raw: 0, confidence: 0 },
       f2: d.f2 || { raw: 0, confidence: 0 },
       f3: d.f3 || { raw: 0, confidence: 0 },
-      f6_completeness: d.f6_completeness || { raw: 0, confidence: 0 },
+      // Persisted under "f6" (persistence-engine / agent); "f6_completeness" kept for older rows.
+      f6_completeness: d.f6_completeness || d.f6 || { raw: 0, confidence: 0 },
       f7: d.f7 || { raw: 0, confidence: 0 },
       utility_score: scoreData.utility_score || 0,
       total_experience_months: seeker.work_history.reduce((sum, w) => sum + (w.months || 0), 0),
