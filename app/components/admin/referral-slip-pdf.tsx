@@ -1,4 +1,5 @@
 import { Document, Page, Text, View, StyleSheet, Image, Font } from '@react-pdf/renderer';
+import { PROTOTYPE_REFERRAL_MARK, isReferralPrototypeMarkEnabled } from '@/lib/prototype-mark';
 
 Font.register({
   family: 'Helvetica',
@@ -45,13 +46,20 @@ const styles = StyleSheet.create({
   footer: { backgroundColor: '#1e293b', color: '#cbd5e1', padding: 10, textAlign: 'center', fontSize: 8, marginTop: 'auto' }
 });
 
-export const ReferralSlipPdf = ({ data, qrCodeDataUrl }: { data: any, qrCodeDataUrl: string | null }) => {
+const markStyles = StyleSheet.create({
+  banner: { borderWidth: 1.5, borderColor: '#b91c1c', color: '#b91c1c', textAlign: 'center', fontSize: 11, fontWeight: 'bold', paddingVertical: 4, marginBottom: 10, letterSpacing: 0.5 },
+  diagonal: { position: 'absolute', top: 380, left: -40, width: 680, textAlign: 'center', fontSize: 30, fontWeight: 'bold', color: '#b91c1c', opacity: 0.18, transform: 'rotate(-35deg)' },
+});
+
+export const ReferralSlipPdf = ({ data, qrCodeDataUrl, prototypeMark = isReferralPrototypeMarkEnabled() }: { data: any, qrCodeDataUrl: string | null, prototypeMark?: boolean }) => {
   const formatDate = (iso: string) => new Date(iso).toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" });
   const formatDateTime = (iso: string) => new Date(iso).toLocaleString("en-PH", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
   return (
     <Document>
       <Page size="A4" style={styles.page}>
+        {prototypeMark && <Text style={markStyles.diagonal} fixed>{PROTOTYPE_REFERRAL_MARK}</Text>}
+        {prototypeMark && <Text style={markStyles.banner} fixed>{PROTOTYPE_REFERRAL_MARK}</Text>}
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             <View style={styles.seal}><Text style={styles.sealText}>SEAL</Text></View>
