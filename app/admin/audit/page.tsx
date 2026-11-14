@@ -575,7 +575,7 @@ export default function BiasAuditPage() {
                               c.confidenceBand === "high" ? "bg-emerald-100 text-emerald-700" :
                               c.confidenceBand === "medium" ? "bg-amber-100 text-amber-700" :
                               "bg-red-100 text-red-700"
-                            }`} title={`Confidence: ${c.confidenceBand}`}>
+                            }`} title={`Match-score band: ${c.confidenceBand}`}>
                               {c.confidenceBand === "high" ? "H" : c.confidenceBand === "medium" ? "M" : "L"}
                             </span>
                           </div>

@@ -19,6 +19,7 @@ import { checkRoleEquivalence } from "./ai-correction-service";
 import { TFIDFScorer, type ProficiencyLevel, type ScoredMatch } from "./tfidf-scorer";
 import { skillMapper } from "./skill-taxonomy-mapper";
 import type { BehavioralSignal } from "./behavioral-signals";
+import { matchScoreBand } from "./score-bands";
 
 // ─── Vague Skill Terms ────────────────────────────────────────────────────────
 
@@ -362,8 +363,8 @@ export function calibrateScore(rawScore: number): {
   const calibrated = 1 / (1 + Math.exp(-10 * (rawScore - 0.40)));
   const final_score = Math.round(calibrated * 10000) / 100;
   const percentile_rank = Math.round(calibrated * 1000) / 1000;
-  const confidence_band: "low" | "medium" | "high" =
-    final_score >= 80 ? "high" : final_score >= 60 ? "medium" : "low";
+  // Match-score band (stored as confidence_band for compatibility): 80 / 60.
+  const confidence_band: "low" | "medium" | "high" = matchScoreBand(final_score);
   return { final_score, percentile_rank, confidence_band };
 }
 

@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MATCH_SCORE_BAND_LABEL, TRANSFORMED_SCORE_LABEL, matchScoreBand } from "@/lib/matching/score-bands";
 
 type ScoreBreakdown = {
   f1_skill_match: number;
@@ -320,13 +321,13 @@ export default function EmployerMatchingReportPage() {
 
           {report.scores.map((candidate) => {
             const displayScore = candidate.utilityScore ?? candidate.suitabilityScore ?? 0;
-            const confidenceBand = displayScore >= 72 ? "high" : displayScore >= 48 ? "medium" : "low";
+            const confidenceBand = matchScoreBand(displayScore);
             return (
               <Card key={candidate.jobseekerId} className="overflow-hidden rounded-3xl border border-slate-100 hover:shadow-xl hover:shadow-slate-100/80 transition-all duration-300 bg-white p-8">
                 <div className="flex flex-col lg:flex-row gap-8">
                   {/* Left Column: Main candidate overview */}
                   <div className="flex-1 space-y-6">
-                    {/* Header: Rank, Name, ID, Status & Calibrated Score */}
+                    {/* Header: Rank, Name, ID, Status & Transformed Match Score */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-6 border-b border-slate-100">
                       <div className="flex items-center gap-4">
                         <div className="w-9 h-9 rounded-full bg-slate-900 text-white flex items-center justify-center font-black text-sm shrink-0">
@@ -358,10 +359,10 @@ export default function EmployerMatchingReportPage() {
                         </div>
                       </div>
 
-                      {/* Calibrated Score Box placed inside Header */}
+                      {/* Transformed Match Score box placed inside Header */}
                       <div className="bg-slate-50 border border-slate-100 rounded-2xl px-5 py-3 flex items-center gap-4 shadow-sm shrink-0 sm:ml-auto">
                         <div className="text-right">
-                          <div className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none">Calibrated Score</div>
+                          <div className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none">{TRANSFORMED_SCORE_LABEL}</div>
                           <div className="flex items-center justify-end gap-1.5 mt-1.5">
                             <span className={`w-1.5 h-1.5 rounded-full ${
                               confidenceBand === "high" ? "bg-emerald-500" :
@@ -371,8 +372,7 @@ export default function EmployerMatchingReportPage() {
                               confidenceBand === "high" ? "text-emerald-600" :
                               confidenceBand === "medium" ? "text-amber-500" : "text-rose-500"
                             }`}>
-                              {confidenceBand === "high" ? "High Confidence" :
-                               confidenceBand === "medium" ? "Medium Confidence" : "Low Confidence"}
+                              {MATCH_SCORE_BAND_LABEL[confidenceBand]}
                             </span>
                           </div>
                         </div>

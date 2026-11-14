@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
 import { auditDemographicDisparity } from "@/lib/matching/bias-audit";
+import { matchScoreBand } from "@/lib/matching/score-bands";
 
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -57,7 +58,7 @@ export async function GET(req: NextRequest) {
     const fullName = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "Unknown";
     const ds = (s.dimension_scores ?? {}) as Record<string, unknown>;
     const rawScore = (s.suitability_score ?? s.utility_score ?? 0) as number;
-    const confidenceBand = rawScore >= 72 ? "high" : rawScore >= 48 ? "medium" : "low";
+    const confidenceBand = matchScoreBand(rawScore); // match-score band, 80/60 as in scoring-engine.ts
 
     let ageBracket = "unknown";
     if (profile?.date_of_birth) {

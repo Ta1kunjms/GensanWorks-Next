@@ -6,6 +6,7 @@ import { tryCreateNotification } from "@/lib/notifications";
 import { HybridEngine } from "@/lib/matching/engine/HybridEngine";
 import { persistenceEngine } from "@/lib/matching/persistence-engine";
 import { invalidateTFIDFCache } from "@/lib/matching/agent";
+import { matchScoreBand } from "@/lib/matching/score-bands";
 
 export const dynamic = "force-dynamic";
 
@@ -70,8 +71,9 @@ export async function GET(
     const resolvedEmail = profile?.email ?? "";
     const resolvedScore = (score.suitability_score ?? score.utility_score ?? 0) as number;
     
-    // Derive confidence band from calibrated score (consistent with scoring-engine.ts)
-    const confidence_band = resolvedScore >= 72 ? "high" : resolvedScore >= 48 ? "medium" : "low";
+    // Match-score band from the transformed score, same 80/60 thresholds as
+    // scoring-engine.ts (field name kept for API compatibility).
+    const confidence_band = matchScoreBand(resolvedScore);
 
     return {
       rank: idx + 1,
