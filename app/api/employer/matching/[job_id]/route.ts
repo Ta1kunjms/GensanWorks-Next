@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getMatchingReportSentAt } from "@/lib/matching/report-sent";
+import { getContactSharingConsent } from "@/lib/contact-sharing";
 
 export async function GET(
   _req: NextRequest,
@@ -44,19 +45,22 @@ export async function GET(
   // Enrich with jobseeker names & profiles
   const jobseekerIds = scores.map((s) => s.jobseeker_id as string);
 
-  const { data: profiles } = await supabaseAdmin
-    .from("jobseekers")
-    .select("id, nsrp_id, job_seeking_status, first_name, last_name, email")
-    .in("id", jobseekerIds);
+  const [{ data: profiles }, consent] = await Promise.all([
+    supabaseAdmin
+      .from("jobseekers")
+      .select("id, nsrp_id, job_seeking_status, first_name, last_name, email, phone")
+      .in("id", jobseekerIds),
+    // Adviser A2: contact details only with the job seeker's consent.
+    getContactSharingConsent(jobseekerIds),
+  ]);
 
   const profileMap = new Map((profiles ?? []).map((p) => [p.id as string, p]));
 
   const enrichedScores = scores.map((score, idx) => {
     const profile = profileMap.get(score.jobseeker_id as string);
+    const mayShareContact = consent.get(score.jobseeker_id as string) === true;
 
     const fullName = profile ? `${profile.first_name || ""} ${profile.last_name || ""}`.trim() : "";
-    const resolvedName = fullName || "Unknown";
-    const resolvedEmail = profile?.email ?? "";
 
     // New utility_score takes priority over legacy suitability_score
     const resolvedScore = (score.utility_score ?? score.suitability_score ?? 0) as number;
@@ -64,9 +68,13 @@ export async function GET(
     return {
       rank: idx + 1,
       jobseekerId: score.jobseeker_id,
-      name: resolvedName,
-      email: resolvedEmail,
-      nsrpId: profile?.nsrp_id ?? null,
+      // Without consent the candidate stays in the ranking but name, email,
+      // phone and NSRP ID are withheld; the employer contacts PESO instead.
+      contactWithheld: !mayShareContact,
+      name: mayShareContact ? fullName || "Unknown" : null,
+      email: mayShareContact ? profile?.email ?? null : null,
+      phone: mayShareContact ? profile?.phone ?? null : null,
+      nsrpId: mayShareContact ? profile?.nsrp_id ?? null : null,
       jobSeekingStatus: profile?.job_seeking_status ?? "not_looking",
 
       // New utility fields

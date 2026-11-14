@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
 import { isUuid } from "@/lib/postgrest-safe";
+import { employerMayViewMatchedCandidate } from "@/lib/contact-sharing";
 
 // Explicit columns only: never password_hash, TIN, religion, household id, etc.
 const PROFILE_COLUMNS =
@@ -33,20 +34,28 @@ function skillList(value: unknown): string[] {
   return [];
 }
 
-/** True when this employer may see the jobseeker: an application or referral links them to one of its jobs. */
-async function employerMayView(employerId: string, jobseekerId: string): Promise<boolean> {
+type EmployerAccess = "applicant_or_referred" | "matched_with_consent" | null;
+
+/**
+ * Why this (approved, active) employer may see the jobseeker:
+ * - an application or referral links them to one of its jobs (unchanged), or
+ * - adviser A2: the jobseeker was matched to one of its vacancies, PESO sent
+ *   that vacancy's match report, and the jobseeker allowed contact sharing.
+ */
+async function employerMayView(employerId: string, jobseekerId: string): Promise<EmployerAccess> {
   const { data: employer } = await supabaseAdmin
     .from("employers")
     .select("account_status, is_active")
     .eq("id", employerId)
     .maybeSingle();
-  if (!employer || employer.is_active === false || employer.account_status !== "approved") return false;
+  if (!employer || employer.is_active === false || employer.account_status !== "approved") return null;
 
   const [apps, refs] = await Promise.all([
     supabaseAdmin.from("applications").select("id", { count: "exact", head: true }).eq("employer_id", employerId).eq("jobseeker_id", jobseekerId),
     supabaseAdmin.from("referrals").select("id", { count: "exact", head: true }).eq("employer_id", employerId).eq("jobseeker_id", jobseekerId),
   ]);
-  return (apps.count ?? 0) > 0 || (refs.count ?? 0) > 0;
+  if ((apps.count ?? 0) > 0 || (refs.count ?? 0) > 0) return "applicant_or_referred";
+  return (await employerMayViewMatchedCandidate(employerId, jobseekerId)) ? "matched_with_consent" : null;
 }
 
 export async function GET(
@@ -89,7 +98,11 @@ export async function GET(
   // jobseeker applied/was referred to. Everyone else gets "not found".
   const isSelf = user.role === "jobseeker" && jobseekerId === user.id;
   if (user.role === "jobseeker" && !isSelf) return notFound;
-  if (user.role === "employer" && !(await employerMayView(user.id, jobseekerId))) return notFound;
+  const employerAccess = user.role === "employer" ? await employerMayView(user.id, jobseekerId) : null;
+  if (user.role === "employer" && !employerAccess) return notFound;
+  // A matched (not applied/referred) candidate shares name, email and phone by
+  // consent; the street-level address (barangay) is not part of that consent.
+  const matchedOnly = employerAccess === "matched_with_consent";
 
   const [edu, exp, langs, certs] = await Promise.all([
     supabaseAdmin.from("jobseeker_education").select("level, course, school_name, year_graduated").eq("jobseeker_id", jobseekerId),
@@ -115,7 +128,7 @@ export async function GET(
     email: profile.email ?? "",
     age: maySeeSensitive ? ageFrom(profile.birth_date as string | null) : null,
     sex: maySeeSensitive ? profile.gender ?? null : null,
-    address: [profile.barangay, profile.city, profile.province].filter(Boolean).join(", ") || null,
+    address: [matchedOnly ? null : profile.barangay, profile.city, profile.province].filter(Boolean).join(", ") || null,
     city: profile.city ?? null,
     contactNumber: profile.phone ?? null,
     jobSeekingStatus: profile.job_seeking_status ?? "not_looking",

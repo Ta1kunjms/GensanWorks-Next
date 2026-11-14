@@ -90,6 +90,7 @@ const JobseekerProfileWizard = forwardRef<JobseekerProfileWizardRef, {
 
     isFourPs: initialProfile.is_four_ps || false,
     householdIdNo: initialProfile.household_id_no || "",
+    shareContactWithMatchedEmployers: initialProfile.share_contact_with_matched_employers === true,
 
     preferencePartTime: initialProfile.preference_part_time || false,
     preferenceFullTime: initialProfile.preference_full_time || false,
@@ -180,6 +181,7 @@ const JobseekerProfileWizard = forwardRef<JobseekerProfileWizardRef, {
       formerOfwReturnMonthYear: initialProfile.former_ofw_return_month_year || "",
       isFourPs: initialProfile.is_four_ps || false,
       householdIdNo: initialProfile.household_id_no || "",
+      shareContactWithMatchedEmployers: initialProfile.share_contact_with_matched_employers === true,
       preferencePartTime: initialProfile.preference_part_time || false,
       preferenceFullTime: initialProfile.preference_full_time || false,
       preferredOccupation1: initialProfile.preferred_occupation_1 || "",
@@ -389,8 +391,8 @@ const JobseekerProfileWizard = forwardRef<JobseekerProfileWizardRef, {
                   </select>
                 </div>
                 <div>
-                  <label className="text-sm font-medium text-slate-700">Religion <span className="text-red-500">*</span></label>
-                  <input name="religion" value={form.religion} onChange={handleChange} className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:ring-slate-500" required />
+                  <label className="text-sm font-medium text-slate-700">Religion <span className="text-xs font-normal text-slate-500">(optional)</span></label>
+                  <input name="religion" value={form.religion} onChange={handleChange} className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:ring-slate-500" />
                 </div>
                 <div>
                   <label className="text-sm font-medium text-slate-700">Civil Status <span className="text-red-500">*</span></label>
@@ -624,6 +626,24 @@ const JobseekerProfileWizard = forwardRef<JobseekerProfileWizardRef, {
                     </div>
                   </div>
                 )}
+              </div>
+
+              {/* Contact sharing with matched employers (adviser A2) */}
+              <div className="border-t pt-4 mt-4">
+                <h4 className="text-sm font-semibold text-slate-900 mb-3">Contact Sharing</h4>
+                <label htmlFor="shareContactWithMatchedEmployers" className="flex items-start gap-2 text-sm">
+                  <input
+                    id="shareContactWithMatchedEmployers"
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={form.shareContactWithMatchedEmployers}
+                    onChange={(e) => setForm(prev => ({ ...prev, shareContactWithMatchedEmployers: e.target.checked }))}
+                  />
+                  <span>Allow PESO to share my name, email, and phone number with employers whose vacancies I match.</span>
+                </label>
+                <p className="mt-1 pl-6 text-xs text-slate-500">
+                  Optional. Shared only for that employer&apos;s own vacancy and only after PESO sends the match report. You can turn this off at any time.
+                </p>
               </div>
 
               <div className="flex justify-end pt-4">

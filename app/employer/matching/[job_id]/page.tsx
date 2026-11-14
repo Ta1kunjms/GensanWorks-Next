@@ -25,9 +25,12 @@ type ScoreBreakdown = {
 type CandidateScore = {
   rank: number;
   jobseekerId: string;
-  name: string;
-  email: string;
-  nsrpId?: string;
+  // Null when the job seeker has not allowed contact sharing (contactWithheld).
+  name: string | null;
+  email: string | null;
+  phone?: string | null;
+  contactWithheld?: boolean;
+  nsrpId?: string | null;
   jobSeekingStatus: string;
   utilityScore: number;
   grade: "Excellent" | "Strong" | "Good" | "Fair" | "Weak";
@@ -330,9 +333,20 @@ export default function EmployerMatchingReportPage() {
                           #{candidate.rank}
                         </div>
                         <div>
-                          <h2 className="text-2xl font-black text-slate-900 leading-tight tracking-tight">{candidate.name}</h2>
+                          <h2 className="text-2xl font-black text-slate-900 leading-tight tracking-tight">
+                            {candidate.contactWithheld ? `Candidate #${candidate.rank}` : candidate.name}
+                          </h2>
+                          {candidate.contactWithheld ? (
+                            <p className="mt-1 text-sm font-semibold text-slate-600">Contact through PESO</p>
+                          ) : (
+                            (candidate.email || candidate.phone) && (
+                              <p className="mt-1 text-sm text-slate-600">
+                                {[candidate.email, candidate.phone].filter(Boolean).join(" · ")}
+                              </p>
+                            )
+                          )}
                           <div className="flex items-center gap-3 mt-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                            <span>ID: {candidate.nsrpId || "Not assigned"}</span>
+                            <span>ID: {candidate.contactWithheld ? "Withheld" : candidate.nsrpId || "Not assigned"}</span>
                             <span className="text-slate-300">•</span>
                             <span className="flex items-center gap-1.5">
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -498,15 +512,21 @@ export default function EmployerMatchingReportPage() {
 
                     <div className="w-full h-px bg-slate-100 my-1" />
 
-                    <Link href={`/profile/${candidate.nsrpId ?? candidate.jobseekerId}`} target="_blank" className="w-full">
-                      <Button
-                        variant="ghost"
-                        className="w-full h-10 rounded-xl text-blue-600 hover:text-blue-700 font-extrabold text-xs uppercase tracking-wider hover:bg-blue-50/50 flex items-center justify-center gap-2"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        Full Profile
-                      </Button>
-                    </Link>
+                    {candidate.contactWithheld ? (
+                      <p className="text-center text-xs font-semibold text-slate-500">
+                        Contact through PESO to reach this candidate.
+                      </p>
+                    ) : (
+                      <Link href={`/profile/${candidate.nsrpId ?? candidate.jobseekerId}`} target="_blank" className="w-full">
+                        <Button
+                          variant="ghost"
+                          className="w-full h-10 rounded-xl text-blue-600 hover:text-blue-700 font-extrabold text-xs uppercase tracking-wider hover:bg-blue-50/50 flex items-center justify-center gap-2"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          Full Profile
+                        </Button>
+                      </Link>
+                    )}
                   </div>
                 </div>
               </Card>

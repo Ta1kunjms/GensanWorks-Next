@@ -137,7 +137,9 @@ describe("Data exposure", () => {
 
   it("public profile is relationship-gated for employers and hides disability data from them", () => {
     const s = read("app/api/public/profile/[nsrp_id]/route.ts");
-    assert.match(s, /if \(user\.role === "employer" && !\(await employerMayView\(user\.id, jobseekerId\)\)\) return notFound;/);
+    // Adviser A2 (2026-11-14): employerMayView now returns why access is allowed.
+    assert.match(s, /const employerAccess = user\.role === "employer" \? await employerMayView\(user\.id, jobseekerId\) : null;/);
+    assert.match(s, /if \(user\.role === "employer" && !employerAccess\) return notFound;/);
     assert.match(s, /employer\.account_status !== "approved"/);
     assert.match(s, /pwdStatus: maySeeSensitive \?/);
     assert.ok(!s.includes('select("*")'));
