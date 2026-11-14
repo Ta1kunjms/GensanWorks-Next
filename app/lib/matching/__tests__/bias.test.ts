@@ -72,9 +72,12 @@ test("Task 6: Bias Verification", async (t) => {
   });
 
   await t.test("Test 4 — QPE Enforcement Instruction", () => {
-    // Assert: the system prompt received by the LLM contains the education rule text
-    assert.ok(MATCHING_SYSTEM_PROMPT.includes("RULE 7: EDUCATION COMPARISON"));
-    assert.ok(MATCHING_SYSTEM_PROMPT.includes("min_education"));
+    // Assert: the system prompt received by the LLM carries the education rule.
+    // Prompt v4.0 (2026-11-14): minimum education is the "R-EDU" requirement, and
+    // the narrative must restate the supplied value or say it "is not on file".
+    assert.ok(MATCHING_SYSTEM_PROMPT.includes('"R-EDU"'));
+    assert.ok(MATCHING_SYSTEM_PROMPT.includes('"is not on file"'));
+    assert.ok(MATCHING_SYSTEM_PROMPT.includes('an "unmet" education gap'));
   });
 
   await t.test("Test 5 — Location Abstraction", () => {
