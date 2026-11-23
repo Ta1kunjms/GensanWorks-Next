@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
+import { checkApplicationTransition, type ActorRole } from "@/lib/status-transitions";
 import { tryCreateNotification } from "@/lib/notifications";
 import { z } from "zod";
 
@@ -89,7 +90,7 @@ export async function POST(req: NextRequest) {
 
           const { data: existingApp } = await supabaseAdmin
             .from("applications")
-            .select("id")
+            .select("id, status")
             .eq("job_id", jobId)
             .eq("jobseeker_id", jobseekerId)
             .maybeSingle();
@@ -114,7 +115,8 @@ export async function POST(req: NextRequest) {
               console.error("Failed to create application on shortlist:", insertError);
             }
             applicationId = newApp?.id;
-          } else if (existingApp) {
+          } else if (existingApp && checkApplicationTransition(sessionUser.role as ActorRole, existingApp.status as string | null, "shortlisted").ok) {
+            // Adviser review Round 2 (F2): never moves a final application (e.g. hired) back.
             const { error: updateError } = await supabaseAdmin
               .from("applications")
               .update({ status: "shortlisted" })

@@ -362,6 +362,10 @@ export async function POST(req: Request) {
         .insert({ ...upsertValues, created_at: new Date().toISOString() })
         .select("*")
         .single();
+      if (created.error?.code === "23505") {
+        // One open referral per job seeker per job (adviser review F2).
+        return NextResponse.json({ error: "This job seeker has already been referred to this job", requestId }, { status: 409 });
+      }
       referral = created.data;
     }
 

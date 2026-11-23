@@ -42,6 +42,8 @@ export interface FakeOptions {
   /** Columns that do not exist yet (e.g. before a migration). Selecting or writing them returns error 42703. */
   missingColumns?: Record<string, string[]>;
   rpc?: Record<string, (args: any) => { data: any; error: any }>;
+  /** Unique keys to enforce on insert (like a UNIQUE constraint / partial unique index): returns error 23505. */
+  unique?: Record<string, Array<{ columns: string[]; where?: (row: Row) => boolean }>>;
 }
 
 let idSeq = 900000;
@@ -137,6 +139,13 @@ export function createFakeSupabase(tables: Tables, options: FakeOptions = {}) {
           return finish(removed);
         }
         const list = Array.isArray(values) ? values : [values as Row];
+        for (const v of list) {
+          for (const key of options.unique?.[table] ?? []) {
+            if (key.where && !key.where(v)) continue;
+            const clash = rows.some((r) => (!key.where || key.where(r)) && key.columns.every((c) => r[c] != null && r[c] === v[c]));
+            if (clash) return { data: null, error: { code: "23505", message: "duplicate key value violates unique constraint (" + key.columns.join(", ") + ")" } };
+          }
+        }
         // Like Postgres defaults: give inserted rows an id when none is supplied.
         const inserted = list.map((v) => ({ id: v.id ?? `00000000-0000-4000-8000-${String(++idSeq).padStart(12, "0")}`, ...v }));
         inserted.forEach((v) => rows.push({ ...v }));

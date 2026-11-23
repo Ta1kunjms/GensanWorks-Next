@@ -386,6 +386,12 @@ export async function createReferral(payload: { jobId: string; jobseekerId: stri
     .select()
     .single();
 
+  if (error?.code === "23505") {
+    // Raced a concurrent referral for the same job seeker and job (adviser review F2).
+    const err = new Error("This jobseeker has already been referred to this job") as Error & { status?: number };
+    err.status = 409;
+    throw err;
+  }
   if (error) throw new Error(`Failed to create referral: ${error.message}`);
 
   // Create a Referral Slip record
