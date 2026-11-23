@@ -86,7 +86,25 @@ export function getTFIDFCacheStatus(): { status: 'hit' | 'miss'; corpusSize: num
   return { status: hit ? 'hit' : 'miss', corpusSize: _corpusSize };
 }
 
+// TF-IDF skill scoring switch (adviser review Round 2, F6). OFF for the pilot:
+// only the exact string "true" turns it on. While off, skill fit (f1) uses the
+// work-history title rule and the score record says so (skill_fit_method).
+export function isTfidfSkillScoringEnabled(): boolean {
+  return process.env.MATCHING_TFIDF_SKILL_SCORING_ENABLED === "true";
+}
+
+/** Flattens other_skills (JSON array of strings or {name|skill}) or a string into one text. */
+export function toSkillText(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  if (!Array.isArray(value)) return "";
+  return value
+    .map((v) => (typeof v === "string" ? v : (v as { name?: unknown; skill?: unknown })?.name ?? (v as { skill?: unknown })?.skill ?? ""))
+    .filter((s): s is string => typeof s === "string" && s.trim().length > 0)
+    .join(", ");
+}
+
 async function ensureTFIDFScorer(): Promise<TFIDFScorer | null> {
+  if (!isTfidfSkillScoringEnabled()) return null;
   if (_tfidfScorer) return _tfidfScorer;
 
   const cacheValid = _cachedVectorizerJSON !== null
@@ -117,11 +135,14 @@ async function ensureTFIDFScorer(): Promise<TFIDFScorer | null> {
 
     const corpus: string[] = [];
     for (const job of jobs || []) {
-      if (job.description) corpus.push(job.description);
-      if (job.main_skill_desired) corpus.push(job.main_skill_desired);
+      // Only strings go into the corpus. other_skills is stored as a JSON array,
+      // which previously crashed fitting (B4); it is flattened to skill names.
+      if (typeof job.description === "string") corpus.push(job.description);
+      if (typeof job.main_skill_desired === "string") corpus.push(job.main_skill_desired);
     }
     for (const seeker of seekers || []) {
-      if (seeker.other_skills) corpus.push(seeker.other_skills);
+      const skillsText = toSkillText(seeker.other_skills);
+      if (skillsText) corpus.push(skillsText);
     }
 
     if (corpus.length < 5) {
