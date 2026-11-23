@@ -24,7 +24,8 @@ mkdirSync(outDir, { recursive: true });
 const commit = execSync("git rev-parse HEAD").toString().trim();
 const dirty = execSync("git status --porcelain -- app tests scripts").toString().trim();
 // Frozen build for all Part B evidence (application code). Later commits add tests/scripts only.
-const FREEZE = "3482068158956184ba2ce36e75715828344446f7";
+// Round 1 freeze by default; Round 2 reruns pass ADVISER_FREEZE=<fix commit>.
+const FREEZE = execSync(`git rev-parse ${process.env.ADVISER_FREEZE ?? "3482068158956184ba2ce36e75715828344446f7"}`).toString().trim();
 const appDiff = execSync(`git diff --stat ${FREEZE} -- app supabase package.json package-lock.json`).toString().trim();
 const appCheck = appDiff ? `**DIFFERS from freeze ${FREEZE.slice(0, 7)}:** ${appDiff.split("\n").pop()}` : `identical to freeze \`${FREEZE.slice(0, 7)}\` (git diff of app/, supabase/, package files is empty)`;
 const started = new Date();

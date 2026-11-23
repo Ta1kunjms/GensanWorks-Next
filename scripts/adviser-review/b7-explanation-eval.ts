@@ -22,7 +22,10 @@ import {
 } from "@/lib/matching/agent";
 import { SCENARIOS, type Scenario } from "./b7-scenarios";
 
-const OUT = path.join("manuscript-deliverables", "adviser-review", "B7-cases");
+// Each run gets its own folder (never overwrites an earlier run):
+// manuscript-deliverables/adviser-review/B7-runs/<UTC timestamp>[-dry-run]/
+const RUN_STAMP = new Date().toISOString().replace(/[:.]/g, "-");
+const OUT = path.join("manuscript-deliverables", "adviser-review", "B7-runs", `${RUN_STAMP}${process.env.GROQ_API_KEY || process.env.GROQ_API_KEYS ? "" : "-dry-run"}`);
 const MODELS = (process.env.B7_MODELS ?? "openai/gpt-oss-120b,openai/gpt-oss-20b").split(",").map((s) => s.trim()).filter(Boolean);
 const DELAY = Number(process.env.B7_DELAY_MS ?? 4000);
 const ONLY = new Set((process.env.B7_ONLY ?? "").split(",").map((s) => s.trim()).filter(Boolean));
@@ -141,7 +144,25 @@ async function main() {
     }
   }
   writeFileSync(path.join(OUT, "summary.json"), JSON.stringify(summary, null, 2));
+  // Human-readable denominators per model and set (for the manuscript).
+  const md = [
+    `# B7 explanation suite run ${RUN_STAMP}`,
+    "",
+    `Prompt ${MATCHING_PROMPT_VERSION} (sha256 ${MATCHING_PROMPT_SHA256}). Groq key present: ${hasKey}. Delay between calls: ${DELAY} ms.`,
+    `Scenarios: 18 distinct Appendix B pairs (original), 8 new held-out, 8 adversarial. Runs = scenarios × models.`,
+    "",
+    "| Model | Set | Scenarios | Explanations accepted | Score-only fallbacks | Not run | Needs human review | Retries | HTTP errors | Invalid JSON | Schema-invalid responses | Ungrounded responses | Invented positive claims | Invented negative claims |",
+    "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+    ...lines.filter((l) => l.startsWith("B7_DENOM")).map((l) => {
+      const kv = Object.fromEntries(l.replace("B7_DENOM ", "").split(" ").map((p) => p.split("=")));
+      return `| ${kv.model} | ${kv.set} | ${kv.scenarios} | ${kv.explanations} | ${kv.score_only_fallbacks} | ${kv.not_run} | ${kv.needs_human_review} | ${kv.retries} | ${kv.http_errors} | ${kv.invalid_json} | ${kv.schema_invalid_responses} | ${kv.ungrounded_responses} | ${kv.invented_positive_claims} | ${kv.invented_negative_claims} |`;
+    }),
+    "",
+    "Per-case files (inputs, raw model output per attempt, validator report, verdict) are in the model folders next to this file.",
+  ].join("\n");
+  writeFileSync(path.join(OUT, "SUMMARY.md"), md + "\n");
   console.log(lines.join("\n"));
+  console.log(`B7 results written to ${OUT}`);
 }
 
 main().catch((e) => {
