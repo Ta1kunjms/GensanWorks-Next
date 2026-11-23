@@ -115,10 +115,11 @@ describe("B9 server-side access matrix (direct handler calls)", () => {
     await call("PATCH /api/admin/matching/[jobA] (send report)", "employerA", () => adminMatching.PATCH(get(), ctx("job_id", JOB_A)), 401);
     await call("POST /api/matching/[jobA] (single-pair scoring)", "employerA", () => singlePair.POST(post({ jobseekerId: JS_A }), ctx("jobId", JOB_A)), 403);
     await call("GET /api/admin/export/applicants", "employerA", () => exportApplicants.GET(get("http://x/api?format=csv")), 401);
-    // FINDING: an employer can generate an explanation for its own vacancy
-    // before PESO has sent the match report (no report-sent gate here).
-    const r = await call("POST /api/matching/narrative own jobA, report NOT sent", "employerA", () => narrative.POST(post({ jobId: JOB_A, jobseekerId: JS_A })), [200, 500]);
-    console.log(`B9 FINDING narrative before report sent -> HTTP ${r.res.status}`);
+    // Round 1 FINDING (HTTP 200, explanation written) fixed in Round 2 (F3):
+    // the route now refuses until PESO has sent the match report.
+    const r = await call("POST /api/matching/narrative own jobA, report NOT sent", "employerA", () => narrative.POST(post({ jobId: JOB_A, jobseekerId: JS_A })), 403);
+    console.log(`B9 narrative before report sent -> HTTP ${r.res.status}; data changed: ${r.writes.length ? "YES" : "no"}`);
+    assert.equal(r.writes.length, 0);
   });
 
   it("admin can do what the matrix refuses to others", async () => {
