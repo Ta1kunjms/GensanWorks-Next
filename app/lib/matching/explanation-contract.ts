@@ -13,6 +13,8 @@
 // check references and a few contradictions; whether each sentence is a fair
 // reading of the cited evidence still needs a human reviewer.
 
+import { redactContactDetails } from "./redact";
+
 export const NO_GAP_STATEMENT = "No requirement gap established from the supplied information.";
 
 export const RECOMMENDATIONS = ["Strong fit", "Possible fit", "Weak fit", "Flag for review"] as const;
@@ -108,14 +110,17 @@ export function buildExplanationInput(
   totalMonths: number,
   skillAnalysis?: string
 ): ExplanationInput {
+  // Adviser review Round 2 (F5): free text is stripped of emails, phone numbers
+  // and links before it can reach the model.
+  const clean = (t: string | null | undefined) => redactContactDetails(t).trim();
   const requirements: Requirement[] = [];
-  (job.main_skill_desired ?? "")
+  clean(job.main_skill_desired)
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean)
     .forEach((text, i) => requirements.push({ id: `R${i + 1}`, type: "skill", text }));
   if (job.minimum_education_required && job.minimum_education_required.trim()) {
-    requirements.push({ id: "R-EDU", type: "education", text: job.minimum_education_required.trim() });
+    requirements.push({ id: "R-EDU", type: "education", text: clean(job.minimum_education_required) });
   }
   const years = Number(job.years_of_experience_required);
   if (Number.isFinite(years) && years > 0) {
@@ -125,7 +130,7 @@ export function buildExplanationInput(
   const evidence: Evidence[] = [];
   let n = 0;
   const add = (type: Evidence["type"], text: string | null | undefined) => {
-    const t = (text ?? "").trim();
+    const t = clean(text);
     if (t && !["not specified", "no data", "unknown"].includes(t.toLowerCase())) evidence.push({ id: `C${++n}`, type, text: t });
   };
   seeker.skills.forEach((s) => add("skill", s.name));
@@ -139,8 +144,9 @@ export function buildExplanationInput(
 
   return {
     job: {
-      title: job.position_title ?? "",
-      description_summary: (job.description ?? "").substring(0, 300),
+      title: clean(job.position_title),
+      // Redact first, then cut, so a contact split by the 300-character cut cannot leak.
+      description_summary: clean(job.description).substring(0, 300),
       work_type: job.work_type ?? "full-time",
       location: `${job.employers?.city ?? ""}, ${job.employers?.province ?? ""}`.trim(),
       requirements,
@@ -152,7 +158,7 @@ export function buildExplanationInput(
       job_seeking_status: seeker.job_seeking_status ?? undefined,
       logistics_zone: seeker.logistics_zone ?? undefined,
     },
-    ...(skillAnalysis ? { skill_analysis: skillAnalysis } : {}),
+    ...(skillAnalysis ? { skill_analysis: clean(skillAnalysis) } : {}),
   };
 }
 
