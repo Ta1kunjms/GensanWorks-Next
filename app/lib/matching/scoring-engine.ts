@@ -100,6 +100,8 @@ export type SkillExplanation = {
   domain_cluster_bonus?: number;
   vague_skill_warnings?: string[];
   specificity_score?: number;
+  /** How f1 was computed (adviser review Round 2, F6). */
+  skill_fit_method?: "title_rule" | "tfidf" | "tfidf_no_listed_skills" | "no_listed_skills_default";
 };
 
 export type VacancyPayload = {
@@ -468,11 +470,12 @@ function scoreSkillFit(
           top_contributing_skills: match.topContributors.map(c => c.term),
           missing_critical_skills: [],
           score_breakdown: {},
+          skill_fit_method: "tfidf_no_listed_skills",
         },
       };
     }
     const score = 0.3;
-    return { score: { raw: score, confidence: 0.8, weighted: score * w }, explanation: emptyExplanation };
+    return { score: { raw: score, confidence: 0.8, weighted: score * w }, explanation: { ...emptyExplanation, skill_fit_method: "no_listed_skills_default" } };
   }
 
   const vacancyTitle = (vacancy.title || "").toLowerCase();
@@ -578,6 +581,7 @@ function scoreSkillFit(
       domain_cluster_bonus,
       vague_skill_warnings: vagueAdj.vague_skill_warnings,
       specificity_score: vagueAdj.specificity_score,
+      skill_fit_method: "tfidf",
     };
 
     return {
@@ -599,6 +603,7 @@ function scoreSkillFit(
       ...emptyExplanation,
       vague_skill_warnings: vagueAdj.vague_skill_warnings,
       specificity_score: vagueAdj.specificity_score,
+      skill_fit_method: "title_rule",
     },
   };
 }

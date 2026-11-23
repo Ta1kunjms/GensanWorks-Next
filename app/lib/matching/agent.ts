@@ -17,6 +17,7 @@ import { TFIDFVectorizer } from "./tfidf-vectorizer";
 import { TFIDFScorer } from "./tfidf-scorer";
 import { skillMapper } from "./skill-taxonomy-mapper";
 import { isEligibleForMatching, type MatchingEligibilityInput } from "./eligibility";
+import { buildScoreRecord, currentScoreVersion } from "./score-record";
 import {
   buildExplanationInput,
   NO_GAP_STATEMENT,
@@ -400,7 +401,9 @@ export function buildNarrativeInput(job: JobRow, seeker: DeidentifiedSeeker, res
       f3_education: { score: Math.round(result.f3.raw * 100), confidence: result.f3.confidence },
       f6_completeness: { score: Math.round(result.f6_completeness.raw * 100), confidence: result.f6_completeness.confidence },
       f7_education_relevance: { score: Math.round((result.f7?.raw ?? 0) * 100), confidence: result.f7?.confidence ?? 0 },
-      overall: result.utility_score,
+      // Transformed match score, the number users see (F4). ExplanationService
+      // passes the stored utility_score, which is the transformed score.
+      overall: (result as { final_score?: number }).final_score ?? result.utility_score,
     },
     result.relevant_experience_months,
     result.total_experience_months,
@@ -757,7 +760,7 @@ export function buildFinalNarrativeFields(
  * COMBINES STAGE 1, 2, 3, 4, and 5.
  */
 export async function matchJobToSeeker(job_id: string, jobseeker_id: string, overrides?: WeightOverrides): Promise<Result<MatchingRunSuccess, MatchingError>> {
-  const scoreVersion = process.env.MATCHING_SCORE_VERSION ?? "2.0.0";
+  const scoreVersion = currentScoreVersion();
   console.log(`[Matching Pipeline] Starting match for Job:${job_id} and Seeker:${jobseeker_id}`);
 
   // STAGE 1: DATA EXTRACTION
@@ -892,19 +895,26 @@ export async function matchJobToSeeker(job_id: string, jobseeker_id: string, ove
   const promptFingerprint = buildPromptFingerprint(overrides);
   const promptHash = sha256(JSON.stringify({ job_id, jobseeker_id, scoringResult }));
 
+  const scoreRecord = buildScoreRecord(scoringResult, "single_pair");
   const scorePayload = {
     job_id,
     jobseeker_id,
-    utility_score: scoringResult.utility_score,
-    suitability_score: scoringResult.utility_score,
-    grade: scoringResult.grade,
+    // Adviser review Round 2 (F4): same stored score definition as batch ranking
+    // (lib/matching/score-record.ts). utility_score is the TRANSFORMED score.
+    utility_score: scoreRecord.utility_score,
+    suitability_score: scoreRecord.suitability_score,
+    grade: scoreRecord.grade,
     dimension_scores: {
+      ...scoreRecord.dimension,
       f1: scoringResult.f1,
       f2: scoringResult.f2,
       f3: scoringResult.f3,
+      f5_location: scoringResult.f5_location,
       f6: scoringResult.f6_completeness,
       f7: scoringResult.f7,
       f8: scoringResult.f8,
+      relevant_experience_months: scoringResult.relevant_experience_months,
+      total_experience_months: scoringResult.total_experience_months,
       f1_raw: scoringResult.f1.raw,
       f2_raw: scoringResult.f2.raw,
       f3_raw: scoringResult.f3.raw,
@@ -921,7 +931,6 @@ export async function matchJobToSeeker(job_id: string, jobseeker_id: string, ove
       // Traceability (adviser A4): which prompt produced this explanation.
       narrative_prompt_version: MATCHING_PROMPT_VERSION,
       narrative_prompt_sha256: MATCHING_PROMPT_SHA256,
-      score_version: scoreVersion
     },
     summary: finalNarrative.summary,
     ai_summary: finalNarrative.summary,
@@ -951,7 +960,7 @@ export async function matchJobToSeeker(job_id: string, jobseeker_id: string, ove
       job_id,
       jobseeker_id,
       model_used: finalNarrative.model,
-      final_score: scoringResult.utility_score
+      final_score: scoringResult.final_score
     });
   } catch (e) {
     console.warn("Failed to log matching run", e);
