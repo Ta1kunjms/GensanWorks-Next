@@ -44,6 +44,8 @@ export interface FakeOptions {
   rpc?: Record<string, (args: any) => { data: any; error: any }>;
 }
 
+let idSeq = 900000;
+
 export function createFakeSupabase(tables: Tables, options: FakeOptions = {}) {
   const mutations: MutationLog = [];
   const queries: { table: string; select: string }[] = [];
@@ -78,9 +80,14 @@ export function createFakeSupabase(tables: Tables, options: FakeOptions = {}) {
       in(col: string, vals: any[]) { filters.push((r) => vals.includes(r[col])); return builder; },
       is(col: string, val: any) { filters.push((r) => (val === null ? r[col] == null : r[col] === val)); return builder; },
       not(col: string, op: string, val: any) {
-        if (op !== "is" || val !== null) throw new Error("fake-supabase: only not(col,'is',null) supported");
-        filters.push((r) => r[col] != null);
-        return builder;
+        if (op === "is" && val === null) { filters.push((r) => r[col] != null); return builder; }
+        if (op === "like" || op === "ilike") {
+          const re = likeToRegex(String(val));
+          // SQL: NOT LIKE is false for NULL; case-sensitive LIKE approximated by the same matcher.
+          filters.push((r) => typeof r[col] === "string" && !re.test(r[col]));
+          return builder;
+        }
+        throw new Error("fake-supabase: unsupported not() operator " + op);
       },
       gt(col: string, v: any) { filters.push((r) => r[col] != null && r[col] > v); return builder; },
       gte(col: string, v: any) { filters.push((r) => r[col] != null && r[col] >= v); return builder; },
@@ -130,8 +137,10 @@ export function createFakeSupabase(tables: Tables, options: FakeOptions = {}) {
           return finish(removed);
         }
         const list = Array.isArray(values) ? values : [values as Row];
-        list.forEach((v) => rows.push({ ...v }));
-        return finish(list);
+        // Like Postgres defaults: give inserted rows an id when none is supplied.
+        const inserted = list.map((v) => ({ id: v.id ?? `00000000-0000-4000-8000-${String(++idSeq).padStart(12, "0")}`, ...v }));
+        inserted.forEach((v) => rows.push({ ...v }));
+        return finish(inserted);
       }
       const missing = missingIn(table, selectText);
       if (missing) return { data: null, error: { code: "42703", message: `column ${table}.${missing} does not exist` }, count: null };
@@ -165,6 +174,50 @@ export function createFakeSupabase(tables: Tables, options: FakeOptions = {}) {
   }
 
   return { from, rpc, mutations, queries, tables };
+}
+
+/**
+ * Fake Storage: files[bucket] is a list of full object paths. list(prefix)
+ * returns direct children (folders without an id, files with one), like the
+ * real client; remove(paths) deletes them. Installs as an own property that
+ * shadows supabase-js's `storage` getter; returns a restore function.
+ */
+export function installStorageFake(target: any, files: Record<string, string[]>): () => void {
+  const storage = {
+    from(bucket: string) {
+      return {
+        async list(prefix: string) {
+          const seen = new Map<string, { name: string; id: string | null }>();
+          for (const p of files[bucket] ?? []) {
+            if (!p.startsWith(`${prefix}/`)) continue;
+            const rest = p.slice(prefix.length + 1);
+            const [head, ...tail] = rest.split("/");
+            seen.set(head, { name: head, id: tail.length ? null : `obj-${p}` });
+          }
+          return { data: [...seen.values()], error: null };
+        },
+        async remove(paths: string[]) {
+          files[bucket] = (files[bucket] ?? []).filter((p) => !paths.includes(p));
+          return { data: paths.map((name) => ({ name })), error: null };
+        },
+      };
+    },
+  };
+  Object.defineProperty(target, "storage", { value: storage, configurable: true, writable: true });
+  return () => { delete target.storage; };
+}
+
+/** Fake auth.admin getUserById / updateUserById over an in-memory user map. */
+export function installAuthAdminFake(target: any, users: Record<string, any>): () => void {
+  const admin = target.auth.admin;
+  const orig = { getUserById: admin.getUserById, updateUserById: admin.updateUserById };
+  admin.getUserById = async (id: string) => (users[id] ? { data: { user: users[id] }, error: null } : { data: { user: null }, error: { message: "not found" } });
+  admin.updateUserById = async (id: string, attrs: any) => {
+    if (!users[id]) return { data: { user: null }, error: { message: "not found" } };
+    users[id] = { ...users[id], ...attrs, user_metadata: { ...(users[id].user_metadata ?? {}), ...(attrs.user_metadata ?? {}) } };
+    return { data: { user: users[id] }, error: null };
+  };
+  return () => { admin.getUserById = orig.getUserById; admin.updateUserById = orig.updateUserById; };
 }
 
 /** Patches supabaseAdmin.from/rpc in place; returns a restore function. */

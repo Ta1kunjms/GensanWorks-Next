@@ -16,6 +16,7 @@ import {
   retentionCutoff,
   type AnonymizableRole,
 } from "@/lib/account-anonymization";
+import { removeUserFiles } from "@/lib/account-storage-cleanup";
 
 // Stage 2 of account deletion: anonymize direct identifiers of accounts that
 // were deactivated (stage 1) longer ago than the retention period.
@@ -26,8 +27,8 @@ import {
 //   anonymized email is the completion marker, so an interrupted run is picked
 //   up again next time ("resume").
 // - Responses and logs carry counts and request ids only, never personal data.
-// Known residuals (not handled here): auth.identities identity_data for OAuth
-// users, and uploaded files in Storage.
+// Uploaded files are deleted from Storage (Round 2, F1). Known residual: auth.identities
+// identity_data for OAuth users, and related records in other tables (see FACTS_ADVISER_REVIEW F1).
 
 const bodySchema = z.object({ execute: z.boolean() });
 type AnonymizeBody = z.infer<typeof bodySchema>;
@@ -66,7 +67,7 @@ export const POST = createPostHandler<AnonymizeBody>(
       .limit(200);
     if (requestsError) throw new Error("Failed to load processed deletion requests");
 
-    const summary = { eligible: 0, resumed: 0, anonymized: 0, skippedMissing: 0, skippedActive: 0, skippedChanged: 0, failed: 0 };
+    const summary = { eligible: 0, resumed: 0, anonymized: 0, skippedMissing: 0, skippedActive: 0, skippedChanged: 0, failed: 0, filesRemoved: 0 };
     const anonymizedRequestIds: string[] = [];
     const failedRequestIds: string[] = [];
     const handledUsers = new Set<string>();
@@ -115,6 +116,11 @@ export const POST = createPostHandler<AnonymizeBody>(
         const update = buildAnonymizedProfileUpdate(role, userId, row as Record<string, unknown>, now);
         const { error: profileError } = await supabaseAdmin.from(table).update(update).eq("id", userId);
         if (profileError) throw profileError;
+
+        // 2b. Uploaded files (resumes, chat attachments, licence photos,
+        // employer documents, profile photos) are deleted from Storage.
+        const removed = await removeUserFiles(role, userId);
+        summary.filesRemoved += Object.values(removed).reduce((a, n) => a + n, 0);
 
         // 3. Every request row of this user (completion marker).
         const { error: requestError } = await supabaseAdmin

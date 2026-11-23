@@ -3,6 +3,7 @@ import type { User } from "@supabase/supabase-js";
 import { createClient } from "./supabase-server";
 import { supabaseAdmin } from "./supabase";
 import { adminMfaRequired, adminMfaSatisfied } from "./admin-mfa";
+import { latestAuthenticationTime } from "./recent-auth";
 import {
   ROLE_PROFILE_TABLES,
   decideProfileRole,
@@ -22,6 +23,8 @@ export type AuthSession = {
     name: string;
     role: ProfileRole;
     image: string | null;
+    /** Latest sign-in / verification time (seconds, from the session amr claim); see lib/recent-auth.ts. */
+    authenticatedAt?: number;
   };
   expires: string;
 };
@@ -31,7 +34,7 @@ export type AuthSession = {
  * Fields stay optional so fixtures can exercise missing/unknown-role paths.
  */
 export type MockAuthSession = {
-  user?: { id?: string; role?: string; email?: string; name?: string; image?: string | null };
+  user?: { id?: string; role?: string; email?: string; name?: string; image?: string | null; authenticatedAt?: number };
 };
 
 /**
@@ -121,12 +124,20 @@ export const auth = async (): Promise<AuthSession | MockAuthSession | null> => {
     // Map the verified Supabase user to the session format the app expects.
     // The role comes from the role-profile tables, never from user_metadata.
     const session = await buildSessionForVerifiedUser(user);
+    if (!session) return null;
+
+    // Read from the (already verified) session token, no network call. Gives the
+    // assurance level and the sign-in method timestamps (amr).
+    const { data: aal, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
 
     // Admin sessions count only at aal2 (pilot constraint #7); otherwise no session.
-    if (session?.user.role === "admin" && adminMfaRequired()) {
-      const { data: aal, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (session.user.role === "admin" && adminMfaRequired()) {
       if (aalError || !adminMfaSatisfied(aal?.currentLevel)) return null;
     }
+
+    // When the user last signed in or verified a factor; used by routes that
+    // require recent authentication (account deletion, anonymization).
+    session.user.authenticatedAt = aalError ? undefined : latestAuthenticationTime(aal?.currentAuthenticationMethods);
     return session;
   } catch (error: any) {
     const isOutOfRequestScope =

@@ -59,7 +59,9 @@ describe("admin MFA enforcement wiring", () => {
 
   it("auth() returns no session for an admin below aal2", () => {
     const src = read("app/lib/auth.ts");
-    assert.match(src, /session\?\.user\.role === "admin" && adminMfaRequired\(\)/);
+    // Round 2 F1: session is non-null here (early return above), so no optional chain.
+    assert.match(src, /session\.user\.role === "admin" && adminMfaRequired\(\)/);
+    assert.match(src, /if \(!session\) return null;/);
     assert.match(src, /if \(aalError \|\| !adminMfaSatisfied\(aal\?\.currentLevel\)\) return null;/);
   });
 

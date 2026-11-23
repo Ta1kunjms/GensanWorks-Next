@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { createPostHandler, type ApiHandlerContext } from "@/lib/api-handler";
 import { successResponse, errorResponse, createApiError, ErrorCode } from "@/lib/api-errors";
-import { verifyPassword } from "@/lib/utils";
+import { reauth } from "@/lib/reauth";
 import { db } from "@/lib/db";
 
 const requestAccountDeletionSchema = z.object({
-  currentPassword: z.string().min(1, "Password required"),
+  // Required for password accounts (checked in the handler); Google-only accounts have none.
+  currentPassword: z.string().max(200).optional(),
   reason: z.string().optional(),
 });
 
@@ -17,37 +18,23 @@ export const POST = createPostHandler<AccountDeletionRequestBody>(
     const reason = body?.reason;
 
     try {
-      // Get password hash based on role
-      // Task 13F: jobseeker profiles live in "jobseekers", not the retired
-      // "users" table. This fixes only the profile-table mapping; it does
-      // not change the password-verification behavior below or address
-      // the separate, known password_hash/Supabase Auth mismatch.
-      const tableMap: Record<string, string> = {
-        admin: "admins",
-        employer: "employers",
-        jobseeker: "jobseekers",
-      };
-      const table = tableMap[ctx.user!.role] || "users";
-      
-      const { data: userData, error: userError } = await db
-        .from(table)
-        .select("password_hash")
-        .eq("id", ctx.user!.id)
-        .single();
-
-      if (userError || !userData) {
-        return errorResponse(
-          createApiError(ErrorCode.UNAUTHORIZED, "Unable to verify password"),
-          ctx.requestId
-        );
-      }
-
-      const isValidPassword = await verifyPassword(currentPassword, userData.password_hash || "");
-      if (!isValidPassword) {
-        return errorResponse(
-          createApiError(ErrorCode.BAD_REQUEST, "Current password is incorrect"),
-          ctx.requestId
-        );
+      // Re-authentication (adviser review Round 2, F1). The wrapper already
+      // requires a sign-in within the last 30 minutes (requireRecentAuthMinutes).
+      // Accounts with a password must also confirm it; it is checked against
+      // Supabase Auth, never the legacy profile password_hash placeholder.
+      // Google-only accounts have no password: their recent sign-in is the check.
+      const { hasPassword, email: authEmail } = await reauth.hasPasswordIdentity(ctx.user!.id);
+      if (hasPassword) {
+        if (!currentPassword) {
+          return errorResponse(createApiError(ErrorCode.BAD_REQUEST, "Current password is required"), ctx.requestId);
+        }
+        const isValidPassword = await reauth.verifyPassword(authEmail ?? ctx.user!.email ?? "", currentPassword);
+        if (!isValidPassword) {
+          return errorResponse(
+            createApiError(ErrorCode.BAD_REQUEST, "Current password is incorrect"),
+            ctx.requestId
+          );
+        }
       }
 
       // Check for existing pending deletion request
