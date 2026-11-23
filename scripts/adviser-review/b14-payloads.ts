@@ -2,10 +2,9 @@
 // profile that deliberately contains identifying text (names, contacts, company
 // names, school names, free-text responsibilities). Nothing is sent anywhere.
 //   npx tsx --tsconfig tsconfig.standalone.json --import ./tests/test-env.ts scripts/adviser-review/b14-payloads.ts
-import { deidentifyJobseeker, type RawJobseeker } from "@/lib/matching/deidentify";
-import { computeUtilityScore } from "@/lib/matching/scoring-engine";
-import { vacancyFromJob } from "@/lib/matching/vacancy-from-job";
-import { buildNarrativeInput } from "@/lib/matching/agent";
+// Modules are imported inside main() AFTER a placeholder OpenAI key is set and
+// fetch is stubbed, so the real embedding service builds the real request body.
+import type { RawJobseeker } from "@/lib/matching/deidentify";
 
 const raw = {
   id: "00000000-0000-4000-8000-0000000000b1",
@@ -32,23 +31,35 @@ const job = {
 };
 
 async function main() {
+  process.env.OPENAI_API_KEY = "synthetic-placeholder-key";
+  const bodies: string[] = [];
+  globalThis.fetch = (async (url: unknown, init?: { body?: unknown }) => {
+    if (!String(url).includes("api.openai.com")) throw new Error("unexpected network call");
+    bodies.push(String(init?.body ?? ""));
+    return new Response(JSON.stringify({ data: [{ embedding: [0.1, 0.2] }] }), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  const { supabaseAdmin } = await import("@/lib/supabase");
+  (supabaseAdmin as any).from = () => { const c: any = { select: () => c, eq: () => c, in: () => c, maybeSingle: async () => ({ data: null, error: null }), upsert: () => ({ then: (r: any) => r({ error: null }) }) }; return c; };
+  const { deidentifyJobseeker } = await import("@/lib/matching/deidentify");
+  const { computeUtilityScore } = await import("@/lib/matching/scoring-engine");
+  const { vacancyFromJob } = await import("@/lib/matching/vacancy-from-job");
+  const { buildNarrativeInput } = await import("@/lib/matching/agent");
+  const { getOrGenerateEmbedding } = await import("@/lib/matching/embedding-cache-service");
+
   const seeker = deidentifyJobseeker(raw);
-  const result = await computeUtilityScore(seeker, vacancyFromJob(job), undefined, undefined, true);
+  const result = await computeUtilityScore(seeker, vacancyFromJob(job as any), undefined, undefined, true);
   const explanation = buildNarrativeInput(job as any, seeker, result as any);
 
-  // Embedding call (OpenAI text-embedding-3-small): agent.ts sends each skill name,
-  // the profile text and the full vacancy description (f8), each as one "input".
+  // The same embedding inputs agent.ts requests (skill names, f8 profile text,
+  // f8 vacancy description), sent through the REAL service; bodies captured at fetch.
   const profileText = [...seeker.skills.map((s) => s.name), ...seeker.work_history.map((w) => w.role_title), ...seeker.preferred_occupations, seeker.education_course].filter(Boolean).join(" ").toLowerCase().trim();
-  const embeddingInputs = [
-    ...[...(vacancyFromJob(job).requiredSkills.map((s) => s.name)), ...seeker.skills.map((s) => s.name)],
-    profileText,
-    (job.description || "").toLowerCase().trim(),
-  ];
-  const embeddingPayloads = embeddingInputs.map((input) => ({ model: "text-embedding-3-small", input }));
+  const inputs = [...vacancyFromJob(job as any).requiredSkills.map((s) => s.name), ...seeker.skills.map((s) => s.name), profileText, (job.description || "").toLowerCase().trim()];
+  for (const t of inputs) await getOrGenerateEmbedding(t);
+  const embeddingPayloads = bodies.map((b) => JSON.parse(b));
 
   console.log("=== Explanation call payload (Groq chat.completions user message) ===");
   console.log(JSON.stringify(explanation, null, 2));
-  console.log("\n=== Embedding call payloads (OpenAI /v1/embeddings, one request per input) ===");
+  console.log("\n=== Embedding request bodies captured at fetch (OpenAI /v1/embeddings) ===");
   console.log(JSON.stringify(embeddingPayloads, null, 2));
 
   const probes: Record<string, string> = {
