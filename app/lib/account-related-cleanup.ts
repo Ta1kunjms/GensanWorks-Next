@@ -4,7 +4,8 @@ import type { AnonymizableRole } from "@/lib/account-anonymization";
 
 // Stage-2 anonymization of records that reference the user outside the profile
 // row (owner decision 2026-11-24, adviser review Round 2 F1):
-//   - work history: company name and responsibilities cleared (position, months kept)
+//   - work history: company name, company address (owner decision 2026-11-24)
+//     and responsibilities cleared (position, months kept)
 //   - education: school name cleared (level, course, years kept)
 //   - messages the user sent: text replaced with "[removed]"; rows kept so threads stay intact
 //   - job_match_scores: the user's rows deleted (includes AI explanations)
@@ -35,7 +36,7 @@ export async function anonymizeRelatedRecords(role: AnonymizableRole, userId: st
 
   const experience = await supabaseAdmin
     .from("jobseeker_experience")
-    .update({ company_name: null, responsibilities: null })
+    .update({ company_name: null, address: null, responsibilities: null })
     .eq("jobseeker_id", userId)
     .select("id");
   if (experience.error) throw new Error("work history anonymization failed");

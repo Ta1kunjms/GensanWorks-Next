@@ -41,7 +41,7 @@ function world() {
       is_four_ps: true, household_id_no: "HH-SYNTH-01", nsrp_id: "NSRP-SYN-F1", profile_image: "https://example.invalid/p.png",
       other_skills: [{ name: "SMAW" }], employment_status: "Unemployed", updated_at: "2026-11-01T00:00:00Z",
     }],
-    jobseeker_experience: [{ id: "e1", jobseeker_id: SEEKER, company_name: "Synthetic Steel Works", position: "Welder", responsibilities: "Worked under Juan Synthetic" }],
+    jobseeker_experience: [{ id: "e1", jobseeker_id: SEEKER, company_name: "Synthetic Steel Works", address: "1 Synthetic Rd., General Santos City", position: "Welder", responsibilities: "Worked under Juan Synthetic" }],
     jobseeker_education: [{ id: "d1", jobseeker_id: SEEKER, school_name: "Synthetic NHS", level: "High School Graduate" }],
     applications: [{ id: "a1", jobseeker_id: SEEKER, job_id: "j1", employer_id: "emp1", status: "pending" }],
     referrals: [{ id: "r1", jobseeker_id: SEEKER, job_id: "j1", employer_id: "emp1", status: "referred" }],
@@ -184,8 +184,9 @@ describe("F1 full flow on a synthetic account: request -> process -> anonymize",
     const edu = w.tables.jobseeker_education[0];
     const mine = w.tables.messages.find((m: any) => m.id === "g1");
     const theirs = w.tables.messages.find((m: any) => m.id === "g2");
-    console.log(`F1 related: experience=${JSON.stringify({ company_name: exp.company_name, responsibilities: exp.responsibilities, position: exp.position })}; education=${JSON.stringify({ school_name: edu.school_name, level: edu.level })}; own message="${mine?.content}"; other party's message kept=${Boolean(theirs)}; match_scores=${w.tables.job_match_scores.length}; applications=${w.tables.applications.length}; referrals=${w.tables.referrals.length}; summary=${JSON.stringify({ relatedExperienceRows: body3.relatedExperienceRows, relatedEducationRows: body3.relatedEducationRows, messagesReplaced: body3.messagesReplaced, matchScoresDeleted: body3.matchScoresDeleted })}`);
+    console.log(`F1 related: experience=${JSON.stringify({ company_name: exp.company_name, address: exp.address, responsibilities: exp.responsibilities, position: exp.position })}; education=${JSON.stringify({ school_name: edu.school_name, level: edu.level })}; own message="${mine?.content}"; other party's message kept=${Boolean(theirs)}; match_scores=${w.tables.job_match_scores.length}; applications=${w.tables.applications.length}; referrals=${w.tables.referrals.length}; summary=${JSON.stringify({ relatedExperienceRows: body3.relatedExperienceRows, relatedEducationRows: body3.relatedEducationRows, messagesReplaced: body3.messagesReplaced, matchScoresDeleted: body3.matchScoresDeleted })}`);
     assert.equal(exp.company_name, null);
+    assert.equal(exp.address, null, "past employer's address cleared");
     assert.equal(exp.responsibilities, null);
     assert.equal(exp.position, "Welder", "position kept for statistics");
     assert.equal(edu.school_name, null);

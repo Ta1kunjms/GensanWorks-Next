@@ -29,7 +29,7 @@ import { anonymizeRelatedRecords } from "@/lib/account-related-cleanup";
 //   up again next time ("resume").
 // - Responses and logs carry counts and request ids only, never personal data.
 // Uploaded files are deleted from Storage (Round 2, F1). Related records are cleaned per the owner decision of 2026-11-24 (account-related-cleanup.ts).
-// Known residual: auth.identities identity_data for OAuth users; past-employer address in work history.
+// Known residual: auth.identities identity_data for OAuth users.
 
 const bodySchema = z.object({ execute: z.boolean() });
 type AnonymizeBody = z.infer<typeof bodySchema>;
