@@ -97,6 +97,8 @@ _Last updated: 2026-10-20 (master-plan reconstruction session)_
 | 2026-11-24 | CORRECTION: the 'he/his in about half of B7 explanations' finding reported on 2026-11-24 was a false positive (regex without closing word boundary matched 'history', 'health', 'helper', 'held'). Whole-word recount: 0 gendered pronouns in run 2026-11-24T03-21-00-938Z. The pronoun rule stays as a preventive safeguard (owner asked for it), not as a fix | Claude Code error, corrected |
 | 2026-11-24 | Interrupted B7 folder 2026-11-24T03-16-27-982Z renamed with suffix -INTERRUPTED-NOT-EVIDENCE and a marker file; contents untouched | Owner request |
 
+| 2026-11-24 | B7 after-run (2026-11-24T04-58-46-887Z, prompt v4.1): primary-model comparison stands (suggestion rejections 8/40 → 1/34); fallback after-run marked rate-limited and not comparable; rate limiting recorded as a finding for §1.5 / R051 | Owner request + evidence |
+
 ## 4. Task History (append-only)
 
 | Date | Agent | Task | Result |
@@ -226,6 +228,8 @@ _Last updated: 2026-10-20 (master-plan reconstruction session)_
 | 2026-11-24 | Claude Code | M25/M26 confirmed live (read-only catalog query); work-history address cleared at anonymization (`2112ee8`, evidence R4-B13); B7 live run analysed | FACTS_ADVISER_REVIEW: A2, F2/B11, B7 → DONE. B7: 34 scenarios × 2 models; accepted 29/34 (120b), 28/34 (20b); invented positive 0/0; invented negative only ADV-03, ADV-05, TC-B-08, all rejected → score-only; weaknesses: suggestions phrased as requirements (8/40, 11/43 responses), 20b 3 schema-invalid, and gendered 'he/his' in 15/29 and 17/28 accepted explanations. Evidence `B7-explanation-suite-2026-11-24.md`. Suite 1,498 / 1,418 / 0 fail / 80 skipped |
 
 | 2026-11-24 | Claude Code | Prompt v4.1 + validator pronoun check + stricter suggestion wording (`5f5b675`); harness flag regex fixed; b7-compare.ts added; B7 facts corrected (pronoun finding retracted); interrupted run folder marked | Suite 1,511 tests / 1,431 pass / 0 fail / 80 skipped; tsc clean. B7 after-run NOT RUN (needs owner's Groq key). Branch pushed to origin (not merged) |
+
+| 2026-11-24 | Claude Code | B7 before/after comparison | `B7-before-after-2026-11-24.md` (+ .raw.md). Primary: 29/34 accepted both runs, suggestions 8/40 → 1/34, pronouns 0/0, invented positive 0/0, invented negative still only ADV-03/ADV-05/TC-B-08 (rejected); 2 primary scenarios rate-limited (ADV-07, ADV-08). Fallback: 21 HTTP errors (19×429, 2×400), not comparable. Run total 25/90 requests refused (429). Harness now records provider error text (`bedd7a4`). Facts file B7 updated |
 
 ## 5. Known Issues / Deferred Items
 
