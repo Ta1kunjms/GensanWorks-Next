@@ -46,7 +46,10 @@ function world() {
     applications: [{ id: "a1", jobseeker_id: SEEKER, job_id: "j1", employer_id: "emp1", status: "pending" }],
     referrals: [{ id: "r1", jobseeker_id: SEEKER, job_id: "j1", employer_id: "emp1", status: "referred" }],
     job_match_scores: [{ id: "m1", jobseeker_id: SEEKER, job_id: "j1", summary: "Synthetic explanation", strengths: ["Lists SMAW."] }],
-    messages: [{ id: "g1", sender_id: SEEKER, recipient_id: "emp1", content: "Hello, this is Synthia" }],
+    messages: [
+      { id: "g1", sender_id: SEEKER, recipient_id: "emp1", content: "Hello, this is Synthia" },
+      { id: "g2", sender_id: "emp1", recipient_id: SEEKER, content: "Hi Synthia, please come in on Monday" },
+    ],
     account_deletion_requests: [],
     audit_logs: [],
   };
@@ -175,5 +178,23 @@ describe("F1 full flow on a synthetic account: request -> process -> anonymize",
     assert.ok(w.files.resumes.includes("someone-else/keep.pdf"), "other users' files untouched");
     assert.equal(after.authUser.banned, true);
     assert.ok(after.authUser.email.endsWith("@anonymized.invalid"));
+
+    // Owner decision 2026-11-24 for related records.
+    const exp = w.tables.jobseeker_experience[0];
+    const edu = w.tables.jobseeker_education[0];
+    const mine = w.tables.messages.find((m: any) => m.id === "g1");
+    const theirs = w.tables.messages.find((m: any) => m.id === "g2");
+    console.log(`F1 related: experience=${JSON.stringify({ company_name: exp.company_name, responsibilities: exp.responsibilities, position: exp.position })}; education=${JSON.stringify({ school_name: edu.school_name, level: edu.level })}; own message="${mine?.content}"; other party's message kept=${Boolean(theirs)}; match_scores=${w.tables.job_match_scores.length}; applications=${w.tables.applications.length}; referrals=${w.tables.referrals.length}; summary=${JSON.stringify({ relatedExperienceRows: body3.relatedExperienceRows, relatedEducationRows: body3.relatedEducationRows, messagesReplaced: body3.messagesReplaced, matchScoresDeleted: body3.matchScoresDeleted })}`);
+    assert.equal(exp.company_name, null);
+    assert.equal(exp.responsibilities, null);
+    assert.equal(exp.position, "Welder", "position kept for statistics");
+    assert.equal(edu.school_name, null);
+    assert.equal(edu.level, "High School Graduate", "level kept");
+    assert.equal(mine?.content, "[removed]");
+    assert.ok(mine, "thread row kept");
+    assert.equal(theirs?.content, "Hi Synthia, please come in on Monday", "other party's message untouched");
+    assert.equal(w.tables.job_match_scores.length, 0, "match scores deleted");
+    assert.equal(w.tables.applications.length, 1, "application kept");
+    assert.equal(w.tables.referrals.length, 1, "referral kept");
   });
 });

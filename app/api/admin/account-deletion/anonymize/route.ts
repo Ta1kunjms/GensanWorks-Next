@@ -17,6 +17,7 @@ import {
   type AnonymizableRole,
 } from "@/lib/account-anonymization";
 import { removeUserFiles } from "@/lib/account-storage-cleanup";
+import { anonymizeRelatedRecords } from "@/lib/account-related-cleanup";
 
 // Stage 2 of account deletion: anonymize direct identifiers of accounts that
 // were deactivated (stage 1) longer ago than the retention period.
@@ -27,8 +28,8 @@ import { removeUserFiles } from "@/lib/account-storage-cleanup";
 //   anonymized email is the completion marker, so an interrupted run is picked
 //   up again next time ("resume").
 // - Responses and logs carry counts and request ids only, never personal data.
-// Uploaded files are deleted from Storage (Round 2, F1). Known residual: auth.identities
-// identity_data for OAuth users, and related records in other tables (see FACTS_ADVISER_REVIEW F1).
+// Uploaded files are deleted from Storage (Round 2, F1). Related records are cleaned per the owner decision of 2026-11-24 (account-related-cleanup.ts).
+// Known residual: auth.identities identity_data for OAuth users; past-employer address in work history.
 
 const bodySchema = z.object({ execute: z.boolean() });
 type AnonymizeBody = z.infer<typeof bodySchema>;
@@ -67,7 +68,7 @@ export const POST = createPostHandler<AnonymizeBody>(
       .limit(200);
     if (requestsError) throw new Error("Failed to load processed deletion requests");
 
-    const summary = { eligible: 0, resumed: 0, anonymized: 0, skippedMissing: 0, skippedActive: 0, skippedChanged: 0, failed: 0, filesRemoved: 0 };
+    const summary = { eligible: 0, resumed: 0, anonymized: 0, skippedMissing: 0, skippedActive: 0, skippedChanged: 0, failed: 0, filesRemoved: 0, relatedExperienceRows: 0, relatedEducationRows: 0, messagesReplaced: 0, matchScoresDeleted: 0 };
     const anonymizedRequestIds: string[] = [];
     const failedRequestIds: string[] = [];
     const handledUsers = new Set<string>();
@@ -121,6 +122,15 @@ export const POST = createPostHandler<AnonymizeBody>(
         // employer documents, profile photos) are deleted from Storage.
         const removed = await removeUserFiles(role, userId);
         summary.filesRemoved += Object.values(removed).reduce((a, n) => a + n, 0);
+
+        // 2c. Related records (owner decision 2026-11-24): work-history company
+        // and responsibilities, school names, sent message text, match scores.
+        // Applications and referrals are kept for PESO statistics.
+        const related = await anonymizeRelatedRecords(role, userId);
+        summary.relatedExperienceRows += related.experienceRows;
+        summary.relatedEducationRows += related.educationRows;
+        summary.messagesReplaced += related.messagesReplaced;
+        summary.matchScoresDeleted += related.matchScoresDeleted;
 
         // 3. Every request row of this user (completion marker).
         const { error: requestError } = await supabaseAdmin
