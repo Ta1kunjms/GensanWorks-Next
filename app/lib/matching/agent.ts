@@ -460,6 +460,8 @@ export type NarrativeAttemptEvent = {
   attempt: number;
   outcome: "ok" | "invalid_json" | "invalid_contract" | "http_error";
   status?: number;
+  /** Provider error text (organisation ids removed, max 300 chars) and retry-after, for the evaluation harness. */
+  errorDetail?: string;
   raw?: string;
   report?: ValidationReport;
 };
@@ -560,7 +562,18 @@ async function callNarrativeModelGroqSingleModel(
       };
     } catch (error: any) {
       attempt++;
-      observe({ provider: "groq", model, attempt, outcome: "http_error", status: typeof error?.status === "number" ? error.status : undefined });
+      observe({
+        provider: "groq",
+        model,
+        attempt,
+        outcome: "http_error",
+        status: typeof error?.status === "number" ? error.status : undefined,
+        // Which limit was hit (e.g. "tokens per minute (TPM)" vs "per day"); org ids removed.
+        errorDetail: [
+          typeof error?.message === "string" ? error.message.replace(/org_[A-Za-z0-9]+/g, "org_[removed]").slice(0, 300) : "",
+          typeof error?.headers?.get === "function" && error.headers.get("retry-after") ? `retry-after=${error.headers.get("retry-after")}` : "",
+        ].filter(Boolean).join(" | ") || undefined,
+      });
       const isNotFound =
         error?.status === 404 ||
         error?.code === "model_not_found" ||
