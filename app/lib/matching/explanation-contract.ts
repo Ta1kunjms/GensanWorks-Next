@@ -64,6 +64,11 @@ export type ValidationReport = {
   inventedPositive: number;
   inventedNegative: number;
   suggestionAsRequirement: number;
+  /** Prompt v4.1 (2026-11-24): wording rules checked on every text field. */
+  wordingValid: boolean;
+  wordingErrors: string[];
+  /** Number of gendered pronouns (he, she, his, her, hers, him, himself, herself) found. */
+  genderedPronouns: number;
 };
 
 export type ValidationResult =
@@ -163,7 +168,9 @@ export function buildExplanationInput(
 }
 
 const isStr = (v: unknown): v is string => typeof v === "string";
-const REQUIREMENT_WORDING = /\b(required|requirement|requires|must have|must possess|mandatory|prerequisite)\b/i;
+// v4.1 (2026-11-24) adds "must", "needs to", "has to" (stricter, never looser).
+const REQUIREMENT_WORDING = /\b(required|requirement|requires|must|needs to|has to|mandatory|prerequisite)\b/i;
+const GENDERED_PRONOUNS = /\b(he|she|his|her|hers|him|himself|herself)\b/gi;
 
 /** Schema check, then grounding check against the exact input sent to the model. */
 export function validateExplanation(raw: unknown, input: ExplanationInput): ValidationResult {
@@ -256,6 +263,26 @@ export function validateExplanation(raw: unknown, input: ExplanationInput): Vali
     }
   }
 
+  // Pronoun rule (prompt v4.1): no gender is supplied, so none may be assumed.
+  // Checked on every text the model wrote; any hit rejects the whole response.
+  const wordingErrors: string[] = [];
+  let genderedPronouns = 0;
+  const texts: Array<[string, unknown]> = [
+    ["headline", get("headline")], ["narrative", get("narrative")], ["summary", get("summary")],
+    ["data_quality_note", dq], ["no_gap_statement", noGap],
+    ...strengths.map((x, i) => [`strengths[${i}]`, x.statement] as [string, unknown]),
+    ...gaps.map((x, i) => [`gaps[${i}]`, x.statement] as [string, unknown]),
+    ...suggestions.map((x, i) => [`suggestions[${i}]`, x] as [string, unknown]),
+  ];
+  for (const [field, value] of texts) {
+    if (!isStr(value)) continue;
+    const hits = value.match(GENDERED_PRONOUNS) ?? [];
+    if (hits.length) {
+      genderedPronouns += hits.length;
+      wordingErrors.push(`${field} uses gendered pronoun(s): ${[...new Set(hits.map((h) => h.toLowerCase()))].join(", ")}`);
+    }
+  }
+
   const report: ValidationReport = {
     schemaValid: schemaErrors.length === 0,
     grounded: groundingErrors.length === 0,
@@ -264,8 +291,11 @@ export function validateExplanation(raw: unknown, input: ExplanationInput): Vali
     inventedPositive,
     inventedNegative,
     suggestionAsRequirement,
+    wordingValid: wordingErrors.length === 0,
+    wordingErrors,
+    genderedPronouns,
   };
-  if (!report.schemaValid || !report.grounded) return { ok: false, report };
+  if (!report.schemaValid || !report.grounded || !report.wordingValid) return { ok: false, report };
 
   return {
     ok: true,

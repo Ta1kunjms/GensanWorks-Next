@@ -127,7 +127,8 @@ describe("A4 prompt traceability", () => {
   });
 
   it("version and SHA-256 are exported for the freeze record", () => {
-    assert.match(MATCHING_PROMPT_VERSION, /^nsrp-narrative-v4\.0/);
+    // v4.0 (A4) and later v4.x revisions; the exact v4.1 version is pinned in adviser-r5-wording-rules.test.ts.
+    assert.match(MATCHING_PROMPT_VERSION, /^nsrp-narrative-v4\.\d+/);
     assert.match(MATCHING_PROMPT_SHA256, /^[0-9a-f]{64}$/);
   });
 });

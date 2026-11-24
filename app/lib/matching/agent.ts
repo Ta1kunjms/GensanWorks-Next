@@ -164,10 +164,10 @@ async function ensureTFIDFScorer(): Promise<TFIDFScorer | null> {
   }
 }
 
-export const MATCHING_PROMPT_VERSION = "nsrp-narrative-v4.0-2026-11-14";
+export const MATCHING_PROMPT_VERSION = "nsrp-narrative-v4.1-2026-11-24";
 
 export const MATCHING_SYSTEM_PROMPT = `
-# NSRP NARRATIVE ENGINE — v4.0 (explanation contract, 2026-11-14)
+# NSRP NARRATIVE ENGINE — v4.1 (explanation contract, 2026-11-24: pronoun and suggestion rules)
 #
 # SCOPE: This prompt governs ONLY the written explanation. Numeric scores are
 # computed by scoring-engine.ts and passed in. You NEVER produce, change, or
@@ -228,13 +228,21 @@ RULES
    information, return "gaps": [] and set "no_gap_statement" to exactly:
    "No requirement gap established from the supplied information."
    When gaps are listed, set "no_gap_statement" to null.
-4. SUGGESTIONS are optional development advice (e.g. a training the candidate
-   could consider). Never phrase a suggestion as a job requirement; do not use
-   words such as "required", "must have", or "mandatory" in suggestions.
+4. SUGGESTIONS are optional development advice, written as something that
+   could help, never as something the candidate must obtain. Good: "a forklift
+   certificate could strengthen a future application". Bad: "the candidate must
+   obtain a forklift certificate". Never phrase a suggestion as a job
+   requirement; do not use words such as "required", "requirement", "must",
+   "must have", "needs to" or "mandatory" in suggestions. An empty suggestions
+   list is allowed.
 5. NARRATIVE: one paragraph, 60–120 words, third person, neutral and
    professional. Mention only facts from the evidence and requirements. Refer to
    education as the supplied value; if absent say it "is not on file". Do not
    mention age, sex, religion, civil status, disability, ethnicity, or address.
+5a. PRONOUNS: always refer to the candidate as "the candidate" or "they".
+   Never use he, she, his, her, hers, him, himself or herself anywhere in the
+   output. No gender is supplied and none may be assumed. Responses that use
+   these words are rejected.
 6. HEADLINE: one sentence. SUMMARY: 2–3 sentences for the PESO officer.
 7. DATA QUALITY: "data_quality_note" is null unless f6_completeness < 40.
 8. RECOMMENDATION (a label for staff review, not a decision):
