@@ -256,9 +256,36 @@ _Last updated: 2026-10-20 (master-plan reconstruction session)_
 
 ## 6. Next Steps (always current — rewrite, don't append)
 
-0. **Uploads (2026-11-04):** M23 done; test on production: profile photo upload, resume upload on a job application, license photo, employer document; open each as owner, as admin, and (resume) as the employer the jobseeker applied to; confirm another jobseeker gets 404.
+**Updated 2026-11-26:** Adviser review Round 3 in progress on branch `adviser-review-2026-11` (not pushed). A1 ✅ done; A2–A5, Part B–D remaining.
 
-Updated 2026-10-30 (Mermaid exports of Figures 9–20 added in `manuscript-deliverables/mermaid/`; Next Steps otherwise unchanged from 2026-10-29). `ui-cleanup` and `origin/main` are both at `83d1e2e` (merge done); whether Vercel deployed it is [UNKNOWN].
+**A1–A5 (adviser review Round 3, Part A):** Fixes for B7 explanation validator findings.
+- **A1 ✅ DONE** (2026-11-26): education/experience gap validator; TC-B-07 and TC-B-19 now rejected; commit `da1f07e`; all tests pass.
+- **A2:** Remove "recommendation" label (Strong fit / Possible fit / Weak fit) from storage and screens; show grade + match-score band instead. Affects: LLM contract storage, admin/employer matching detail pages.
+- **A3:** Prevent suggestions that name credentials only from vacancy description (not in requirements).
+- **A4:** Investigate whether experience-relevance evidence ("related to the vacancy title") in TC-B-12/TC-B-20 comes from B7 fixture or application code.
+- **A5:** Add `B7_SCENARIOS` environment variable to `scripts/adviser-review/b7-explanation-eval.ts` to filter test scenarios (e.g., `B7_SCENARIOS=TC-B-07,TC-B-19,ADV-01`).
+
+**Part B — Evidence documentation:**
+- Add B7 human-reading section to `FACTS_ADVISER_REVIEW.md`: 29 accepted explanations from run 2026-11-24T04-58-46-887Z; 4 findings from A1–A4; fixes applied.
+- Provide exact PowerShell command to rerun TC-B-07, TC-B-19, ADV-01, NEW-07, TC-B-05, NEW-03, NEW-08, TC-B-12, TC-B-20 on openai/gpt-oss-120b.
+- Provide command for full openai/gpt-oss-20b rerun.
+
+**Part C — Merge & deployment prep:**
+1. Push branch `adviser-review-2026-11`.
+2. Open PR to `main` with summary of diffs.
+3. List every environment variable the branch reads that is not set on Vercel Production (e.g., B7_SCENARIOS, MATCHING_TFIDF_SKILL_SCORING_ENABLED). State defaults.
+4. Confirm M25 and M26 are the only schema changes needed (both already applied to production).
+5. **STOP and wait for owner approval** to merge.
+6. After owner says "merged": run public smoke tests against production URL.
+
+**Part D — Demo matching steps:**
+- Provide exact steps for running matching on one demo vacancy in the admin screen so new score rows have new fields for Figure 23 screenshots.
+
+---
+
+**Earlier Next Steps (pre-Round 3):**
+
+0. **Uploads (2026-11-04):** M23 done; test on production: profile photo upload, resume upload on a job application, license photo, employer document; open each as owner, as admin, and (resume) as the employer the jobseeker applied to; confirm another jobseeker gets 404.
 
 1. **Manuscript (owner):** review `manuscript-deliverables/INDEX.md`; approve or correct `gantt.csv` so the five Gantt charts can be drawn; make decisions D1–D11 listed there; paste edits from `MANUSCRIPT_EDITS.md`.
 2. **Screenshots (Figure 21, Appendix D):** provide a non-production Supabase project with synthetic data (or approve installing the Supabase CLI for a local stack) plus three synthetic logins; then capture with Playwright at 1366×768.
@@ -519,3 +546,4 @@ Everything the owner must do by hand (SQL, migrations, console settings, deploys
 | M24 | 2026-11-04 | Replace the Groq API key: console.groq.com → API Keys → Create key; Vercel → gensanworks → Settings → Environment Variables → `GROQ_API_KEY` (Production and Preview) → Edit → paste new key → Save; then Deployments → latest Production → Redeploy. Delete the old key in Groq. Never paste the key in chat. Verify: admin matching → Regenerate; Vercel logs show no `[Matching Narrative] … HTTP 401` | Vercel logs 2026-11-04 11:50: both `gpt-oss-120b` and `gpt-oss-20b` return HTTP 401 (key rejected); Vercel marks `GROQ_API_KEY` "Needs Attention" | ⬜ pending — 2026-11-04 updated: owner supplied 10 new keys; set `GROQ_API_KEYS` (comma-separated, overrides `GROQ_API_KEY`), `GROQ_PRIMARY_MODEL=openai/gpt-oss-120b`, `GROQ_FALLBACK_MODEL=openai/gpt-oss-20b` in Vercel, then redeploy. Groq org "Allowed Models" lists only gpt-oss-120b, so 20b fallback is denied until added there. Env file not written: `.env*` is denied by the permission settings; values given in chat |
 | M25 | 2026-11-15 | Contact-sharing consent columns (adviser A2). Supabase SQL editor, synthetic project first if any, then production `dkpzieytlqkbhhpqpvyr`: run everything from BEGIN; to COMMIT; in `supabase/migrations/20261114120000_jobseeker_contact_sharing_consent.sql` (ALTER TABLE public.jobseekers ADD COLUMN IF NOT EXISTS share_contact_with_matched_employers boolean NOT NULL DEFAULT false, ADD COLUMN IF NOT EXISTS share_contact_consent_at timestamptz; plus two COMMENTs). Verify: the information_schema query in the file header returns 2 rows, and opted_in = 0. Rollback: DROP COLUMN for both | Lets job seekers opt in to sharing contact details with matched employers; code withholds contacts until applied | ✅ done 2026-11-24 (owner applied; columns verified live) |
 | M26 | 2026-11-23 | One application per job seeker per job; one open referral per job seeker per job (adviser F2). Supabase SQL editor, synthetic project first if any, then production `dkpzieytlqkbhhpqpvyr`: (1) run the two read-only pre-check counts in the header of `supabase/migrations/20261123120000_unique_applications_and_open_referrals.sql` (both must be 0; on 2026-11-23 they were 0); (2) run everything from BEGIN; to COMMIT; (ALTER TABLE public.applications ADD CONSTRAINT applications_jobseeker_job_unique UNIQUE (jobseeker_id, job_id); CREATE UNIQUE INDEX IF NOT EXISTS referrals_open_jobseeker_job_unique ON public.referrals (jobseeker_id, job_id) WHERE lower(coalesce(status,'')) <> 'withdrawn'); (3) verify with the two queries in the header (1 row each). Rollback in the header | Two simultaneous submissions created two application rows (B11); code already returns 'already applied' on the constraint error | ✅ done 2026-11-24 (owner applied; constraint and index verified live) |
+| 2026-11-26 | Claude Code | **Adviser review Round 3, Part A1:** education and experience gap validator | Fixed TC-B-07 and TC-B-19: validator now rejects explanations where candidate education is below requirement or experience is below required years. Added education level hierarchy (Elementary < High School < College Level < College Graduate < Master < Doctorate). Both gaps must be explicitly reported or the explanation is rejected. Added 3 comprehensive test cases. All 1514 tests pass. Committed `da1f07e` | 🔄 Remaining: A2 (remove recommendation label), A3 (suggestion validation), A4 (investigate experience-relevance source), A5 (B7_SCENARIOS env var), Part B (FACTS B7 section), Part C (merge prep), Part D (manual matching steps) |
