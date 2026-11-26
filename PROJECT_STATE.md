@@ -259,11 +259,11 @@ _Last updated: 2026-10-20 (master-plan reconstruction session)_
 **Updated 2026-11-26:** Adviser review Round 3 in progress on branch `adviser-review-2026-11` (not pushed). A1 ✅ done; A2–A5, Part B–D remaining.
 
 **A1–A5 (adviser review Round 3, Part A):** Fixes for B7 explanation validator findings.
-- **A1 ✅ DONE** (2026-11-26): education/experience gap validator; TC-B-07 and TC-B-19 now rejected; commit `da1f07e`; all tests pass.
-- **A2:** Remove "recommendation" label (Strong fit / Possible fit / Weak fit) from storage and screens; show grade + match-score band instead. Affects: LLM contract storage, admin/employer matching detail pages.
-- **A3:** Prevent suggestions that name credentials only from vacancy description (not in requirements).
-- **A4:** Investigate whether experience-relevance evidence ("related to the vacancy title") in TC-B-12/TC-B-20 comes from B7 fixture or application code.
-- **A5:** Add `B7_SCENARIOS` environment variable to `scripts/adviser-review/b7-explanation-eval.ts` to filter test scenarios (e.g., `B7_SCENARIOS=TC-B-07,TC-B-19,ADV-01`).
+- **A1 ✅ DONE** (2026-11-26, commits da1f07e + 08318b9): education/experience gap validator; TC-B-07 and TC-B-19 rejected; NEW-06 passes (Post Grad > HS); unknown labels safe; all tests pass.
+- **A2 ⏳ TODO:** Remove "recommendation" label (Strong fit / Possible fit / Weak fit) from storage and screens; show grade + match-score band instead.
+- **A3 ⏳ TODO:** Prevent suggestions that name credentials only from vacancy description (not in requirements).
+- **A4 ⏳ TODO:** Investigate whether experience-relevance evidence ("related to the vacancy title") in TC-B-12/TC-B-20 comes from B7 fixture or application code.
+- **A5 ✅ ALREADY DONE:** Script uses `B7_ONLY` (not `B7_SCENARIOS`); example: `B7_ONLY=TC-B-07,TC-B-19,ADV-01`
 
 **Part B — Evidence documentation:**
 - Add B7 human-reading section to `FACTS_ADVISER_REVIEW.md`: 29 accepted explanations from run 2026-11-24T04-58-46-887Z; 4 findings from A1–A4; fixes applied.
@@ -280,6 +280,14 @@ _Last updated: 2026-10-20 (master-plan reconstruction session)_
 
 **Part D — Demo matching steps:**
 - Provide exact steps for running matching on one demo vacancy in the admin screen so new score rows have new fields for Figure 23 screenshots.
+
+**Part E — Employer contact for interview/hired referrals (2026-11-26 stopping point):**
+- When referral status = "interview" or "hired", show job seeker the employer's contact info (contact_person, phone, email)
+- Use named constant `EMPLOYER_CONTACT_VISIBLE_AT_STATUSES = ["interview", "hired"]` for easy changes by PESO
+- Server-side only on `app/api/jobseeker/referrals/route.ts`
+- 3 tests: (a) no contact before interview/hired, (b) contact shown for interview/hired, (c) other seeker gets nothing
+- Check where to add one-line notice in privacy docs (do NOT write legal text)
+- Next steps: A3, A2, A4, E, B, C (stop before merge), D
 
 ---
 
