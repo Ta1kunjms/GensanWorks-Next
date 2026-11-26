@@ -172,6 +172,50 @@ const isStr = (v: unknown): v is string => typeof v === "string";
 const REQUIREMENT_WORDING = /\b(required|requirement|requires|must|needs to|has to|mandatory|prerequisite)\b/i;
 const GENDERED_PRONOUNS = /\b(he|she|his|her|hers|him|himself|herself)\b/gi;
 
+// A1 fix (2026-11-26): education level hierarchy for gap validation
+const EDUCATION_HIERARCHY = [
+  "no formal education",
+  "elementary",
+  "high school",
+  "senior high school",
+  "vocational",
+  "college level",
+  "college",
+  "master",
+  "doctorate",
+] as const;
+
+function getEducationRank(label: string | null | undefined): number {
+  if (typeof label !== "string" || !label) return -1;
+  const normalized = label.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  for (let i = 0; i < EDUCATION_HIERARCHY.length; i++) {
+    const level = EDUCATION_HIERARCHY[i];
+    if (level && normalized.includes(level)) return i;
+  }
+  return -1;
+}
+
+function requirementEducationMet(requiredLabel: string | null | undefined, candidateLabel: string | null | undefined): boolean {
+  const reqRank = getEducationRank(requiredLabel);
+  const candRank = getEducationRank(candidateLabel);
+  return candRank >= reqRank && reqRank >= 0;
+}
+
+function getExperienceMonths(evidenceList: Evidence[]): number {
+  let maxMonths = 0;
+  for (const e of evidenceList) {
+    if (e.type === "experience") {
+      const match = e.text.match(/(\d+)\s+month/i);
+      if (match && match[1]) maxMonths = Math.max(maxMonths, parseInt(match[1], 10));
+    }
+  }
+  return maxMonths;
+}
+
+function requirementExperienceMet(requiredYears: number, candidateMonths: number): boolean {
+  return candidateMonths >= requiredYears * 12;
+}
+
 /** Schema check, then grounding check against the exact input sent to the model. */
 export function validateExplanation(raw: unknown, input: ExplanationInput): ValidationResult {
   const schemaErrors: string[] = [];
@@ -254,6 +298,32 @@ export function validateExplanation(raw: unknown, input: ExplanationInput): Vali
     if (req.type === "skill" && candidateTexts.some((t) => sameThing(t, req.text))) {
       inventedNegative++;
       groundingErrors.push(`gap on ${req.id} "${req.text}" contradicts candidate evidence that lists it`);
+    }
+  }
+
+  // A1 fix (2026-11-26): check for missing education and experience gaps
+  for (const req of input.job.requirements) {
+    if (req.type === "education") {
+      const hasGap = gaps.some((g) => g.requirement_id === req.id);
+      if (!hasGap) {
+        // Find candidate education in evidence
+        const candEdu = input.candidate.evidence.find((e) => e.type === "education_level");
+        const candEduText = candEdu?.text ?? null;
+        if (!requirementEducationMet(req.text, candEduText)) {
+          inventedNegative++;
+          groundingErrors.push(`education requirement gap missing: requirement "${req.text}" but candidate has "${candEduText ?? "no information"}"`);
+        }
+      }
+    } else if (req.type === "experience") {
+      const hasGap = gaps.some((g) => g.requirement_id === req.id);
+      if (!hasGap) {
+        const requiredYears = Number(req.text.match(/(\d+)\s+year/i)?.[1] ?? 0);
+        const candMonths = getExperienceMonths(input.candidate.evidence);
+        if (!requirementExperienceMet(requiredYears, candMonths)) {
+          inventedNegative++;
+          groundingErrors.push(`experience requirement gap missing: requirement "${req.text}" but candidate has ${candMonths} months`);
+        }
+      }
     }
   }
   for (const s of suggestions) {
