@@ -173,14 +173,18 @@ const REQUIREMENT_WORDING = /\b(required|requirement|requires|must|needs to|has 
 const GENDERED_PRONOUNS = /\b(he|she|his|her|hers|him|himself|herself)\b/gi;
 
 // A1 fix (2026-11-26): education level hierarchy for gap validation
+// Order: elementary < high school < vocational < college level < college graduate < post-grad/master < doctorate
 const EDUCATION_HIERARCHY = [
   "no formal education",
   "elementary",
   "high school",
   "senior high school",
   "vocational",
+  "tesda",
   "college level",
   "college",
+  "post graduate",
+  "post grad",
   "master",
   "doctorate",
 ] as const;
@@ -188,17 +192,42 @@ const EDUCATION_HIERARCHY = [
 function getEducationRank(label: string | null | undefined): number {
   if (typeof label !== "string" || !label) return -1;
   const normalized = label.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+  // Exact matches for key terms (highest priority)
+  if (normalized === "elementary graduate" || normalized === "elementary") return 1;
+  if (normalized === "high school graduate" || normalized === "senior high school graduate" || normalized === "senior high school" || normalized === "high school") return 3;
+  if (normalized.includes("vocational") || normalized.includes("tesda") || normalized.includes("technical vocational")) return 5;
+  if (normalized === "college level" || normalized === "associate") return 6;
+  if (normalized === "college graduate" || normalized === "college" || normalized.includes("bachelor")) return 7;
+  if (normalized === "post graduate" || normalized === "post grad") return 8;
+  if (normalized.includes("master")) return 9;
+  if (normalized.includes("doctorate") || normalized.includes("phd")) return 10;
+
+  // Fallback: substring matching for unrecognized labels - return -1 to avoid false rejections
   for (let i = 0; i < EDUCATION_HIERARCHY.length; i++) {
     const level = EDUCATION_HIERARCHY[i];
     if (level && normalized.includes(level)) return i;
   }
+
+  // Unknown labels: return -1 (don't reject based on unknown labels)
   return -1;
 }
 
 function requirementEducationMet(requiredLabel: string | null | undefined, candidateLabel: string | null | undefined): boolean {
   const reqRank = getEducationRank(requiredLabel);
   const candRank = getEducationRank(candidateLabel);
-  return candRank >= reqRank && reqRank >= 0;
+
+  // Only reject if:
+  // 1. We know the requirement (reqRank >= 0)
+  // 2. We know the candidate level (candRank >= 0)
+  // 3. Candidate is below requirement
+  if (reqRank >= 0 && candRank >= 0) {
+    return candRank >= reqRank;
+  }
+
+  // If candidate level is unknown, don't reject automatically
+  // The LLM should have reported it as evidence_missing if it's truly missing
+  return true;
 }
 
 function getExperienceMonths(evidenceList: Evidence[]): number {
