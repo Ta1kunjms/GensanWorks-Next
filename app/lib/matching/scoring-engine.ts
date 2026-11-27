@@ -613,25 +613,57 @@ function scoreSkillFit(
 // should NOT score the same as a Software Developer with 6 years for a dev role.
 // Domain relevance multiplier rescales years score by work history alignment.
 
+// Adviser review Round 3, A4 (2026-11-27): which work history counts as
+// "experience related to the vacancy title" (narrative evidence and the stored
+// relevant_experience_months; not used in any score).
+// Old rule: title containment (an EMPTY title also matched) or Jaro-Winkler
+// similarity >= 0.40 between whole titles. Nearly any two titles reach 0.40, so
+// every B7 history entry counted, e.g. "Food Service Assistant" for "Network
+// Administrator" (0.61) and "Fish Processing Line Worker" for "Software
+// Developer" (0.58).
+// New rule: a non-empty title is related when one title contains the other as
+// whole words, or the two titles share a word that is not a generic role word
+// (assistant, officer, staff, worker, ...). Words match when equal or when they
+// share a 5-letter prefix (accountant/accounting, finance/financial) or a
+// 4-letter prefix covering all but 2 letters of the shorter word
+// (welder/welding, driver/driving). Related titles without a shared word (e.g.
+// "QC Inspector" for "Quality Assurance Officer") are not counted; the model
+// still sees the title and the total months.
+const GENERIC_TITLE_WORDS = new Set([
+  "assistant", "aide", "helper", "staff", "worker", "crew", "associate", "officer", "head", "chief", "lead",
+  "supervisor", "manager", "coordinator", "specialist", "technician", "representative", "clerk", "operator",
+  "attendant", "junior", "senior", "general", "line", "trainee", "apprentice", "intern", "part", "time", "full",
+  "contract", "contractual", "temporary", "casual", "service", "services", "operations", "and", "the", "for", "with",
+]);
+const titleWordList = (t: string) => t.toLowerCase().normalize("NFKD").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const meaningfulTitleWords = (t: string) => titleWordList(t).filter((w) => w.length >= 3 && !GENERIC_TITLE_WORDS.has(w) && !/^\d+$/.test(w) && !/^(i|ii|iii|iv|v)$/.test(w));
+function sameTitleWord(a: string, b: string): boolean {
+  if (a === b) return true;
+  let p = 0;
+  while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  return p >= 5 || (p >= 4 && p >= Math.min(a.length, b.length) - 2);
+}
+export function isRelatedWorkTitle(roleTitle: string | null | undefined, vacancyTitle: string | null | undefined): boolean {
+  const role = titleWordList(roleTitle ?? "").join(" ");
+  const vac = titleWordList(vacancyTitle ?? "").join(" ");
+  if (!role || !vac) return false;
+  if (` ${role} `.includes(` ${vac} `) || ` ${vac} `.includes(` ${role} `)) return true;
+  const vw = meaningfulTitleWords(vac);
+  const rw = meaningfulTitleWords(role);
+  return vw.some((a) => rw.some((b) => sameTitleWord(a, b)));
+}
+
 function computeDomainRelevantMonths(
   seeker: DeidentifiedSeeker,
   vacancy: VacancyPayload
 ): { domain_relevant_months: number; total_experience_months: number } {
-  const vacancyTitle = (vacancy.title || "").toLowerCase();
   let relevantMonths = 0;
   let totalMonths = 0;
 
   for (const exp of seeker.work_history) {
     const months = exp.months || 0;
     totalMonths += months;
-
-    const titleNorm = (exp.role_title || "").toLowerCase();
-    const directMatch = titleNorm.includes(vacancyTitle) || vacancyTitle.includes(titleNorm);
-    const sim = directMatch ? 1.0 : jaroWinklerSimilarity(normalizeSkill(vacancyTitle), normalizeSkill(titleNorm));
-
-    if (directMatch || sim >= 0.40) {
-      relevantMonths += months;
-    }
+    if (isRelatedWorkTitle(exp.role_title, vacancy.title)) relevantMonths += months;
   }
 
   return { domain_relevant_months: relevantMonths, total_experience_months: totalMonths };

@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabase";
 import { callNarrativeModel, deidentifyJobseeker, buildFinalNarrativeFields } from "../agent";
-import { normalizeSkill, jaroWinklerSimilarity } from "../skill-normalizer";
+import { isRelatedWorkTitle } from "../scoring-engine";
 
 export class ExplanationService {
   /**
@@ -39,20 +39,12 @@ export class ExplanationService {
       f7: d.f7 || { raw: 0, confidence: 0 },
       utility_score: scoreData.utility_score || 0,
       total_experience_months: seeker.work_history.reduce((sum, w) => sum + (w.months || 0), 0),
-      relevant_experience_months: (() => {
-        const jobTitle = (job as any)?.position_title || "";
-        const jobNorm = normalizeSkill(jobTitle);
-        let relevant = 0;
-        for (const w of seeker.work_history) {
-          const months = w.months || 0;
-          const titleNorm = normalizeSkill(w.role_title || "");
-          const sim = jaroWinklerSimilarity(jobNorm, titleNorm);
-          const directMatch = (w.role_title || "").toLowerCase().includes(jobTitle.toLowerCase()) ||
-            jobTitle.toLowerCase().includes((w.role_title || "").toLowerCase());
-          if (directMatch || sim >= 0.40) relevant += months;
-        }
-        return relevant;
-      })(), 
+      // A4 (2026-11-27): same rule as scoring-engine.ts (was a copy of the old
+      // containment / Jaro-Winkler >= 0.40 rule that counted unrelated work).
+      relevant_experience_months: seeker.work_history.reduce(
+        (sum, w) => sum + (isRelatedWorkTitle(w.role_title, (job as any)?.position_title) ? w.months || 0 : 0),
+        0
+      ),
     };
 
     const outcome = await callNarrativeModel(job as any, seeker, result as any);
