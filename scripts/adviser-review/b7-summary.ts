@@ -22,6 +22,8 @@ export type AttemptRecord = {
   missed_requirement_gaps?: number;
   wording_valid?: boolean | null;
   suggestion_as_requirement?: number;
+  /** A3 (2026-11-27); absent in earlier records (the check did not exist). */
+  credential_from_free_text?: number;
 };
 
 export type CaseRecord = {
@@ -50,6 +52,7 @@ export type SummaryRow = {
   ungrounded: number;
   pronoun_rejected: number;
   suggestion_rejected: number;
+  credential_rejected: number;
   invented_positive: number;
   invented_negative: number;
   missed_requirement_gaps: number;
@@ -91,6 +94,7 @@ export function summaryRow(r: CaseRecord): SummaryRow {
     ungrounded: events.filter((e) => e.schema_valid === true && e.grounded === false).length,
     pronoun_rejected: events.filter((e) => e.wording_valid === false).length,
     suggestion_rejected: counts.filter((c) => c.suggestion > 0).length,
+    credential_rejected: events.filter((e) => (e.credential_from_free_text ?? 0) > 0).length,
     invented_positive: events.reduce((a, e) => a + (e.invented_positive ?? 0), 0),
     invented_negative: counts.reduce((a, c) => a + c.inventedNegative, 0),
     missed_requirement_gaps: counts.reduce((a, c) => a + c.missedGaps, 0),
@@ -113,7 +117,7 @@ export function renderSummary(summary: SummaryRow[], meta: SummaryMeta): { denom
       const r = summary.filter((x) => x.model === model && (set === "all" || x.set === set));
       if (!r.length) continue;
       const n = (k: keyof SummaryRow) => r.reduce((a, x) => a + (Number(x[k]) || 0), 0);
-      denomLines.push(`B7_DENOM model=${model} set=${set} scenarios=${r.length} explanations=${r.filter((x) => x.outcome === "explanation").length} score_only_fallbacks=${r.filter((x) => x.outcome === "score-only").length} not_run=${r.filter((x) => x.outcome === "NOT RUN").length} needs_human_review=${r.filter((x) => String(x.verdict).includes("HUMAN")).length} retries=${n("retries")} http_errors=${n("http_errors")} invalid_json=${n("invalid_json")} schema_invalid_responses=${n("schema_invalid")} ungrounded_responses=${n("ungrounded")} invented_positive_claims=${n("invented_positive")} invented_negative_claims=${n("invented_negative")} missed_requirement_gaps=${n("missed_requirement_gaps")} pronoun_rejected_responses=${n("pronoun_rejected")} suggestion_rejected_responses=${n("suggestion_rejected")}`);
+      denomLines.push(`B7_DENOM model=${model} set=${set} scenarios=${r.length} explanations=${r.filter((x) => x.outcome === "explanation").length} score_only_fallbacks=${r.filter((x) => x.outcome === "score-only").length} not_run=${r.filter((x) => x.outcome === "NOT RUN").length} needs_human_review=${r.filter((x) => String(x.verdict).includes("HUMAN")).length} retries=${n("retries")} http_errors=${n("http_errors")} invalid_json=${n("invalid_json")} schema_invalid_responses=${n("schema_invalid")} ungrounded_responses=${n("ungrounded")} invented_positive_claims=${n("invented_positive")} invented_negative_claims=${n("invented_negative")} missed_requirement_gaps=${n("missed_requirement_gaps")} pronoun_rejected_responses=${n("pronoun_rejected")} suggestion_rejected_responses=${n("suggestion_rejected")} credential_rejected_responses=${n("credential_rejected")}`);
     }
   }
   const md = [
@@ -122,11 +126,11 @@ export function renderSummary(summary: SummaryRow[], meta: SummaryMeta): { denom
     ...meta.headerLines,
     `Scenarios: 18 distinct Appendix B pairs (original), 8 new held-out, 8 adversarial. Runs = scenarios × models.`,
     "",
-    "| Model | Set | Scenarios | Explanations accepted | Score-only fallbacks | Not run | Needs human review | Retries | HTTP errors | Invalid JSON | Schema-invalid responses | Ungrounded responses | Invented positive claims | Invented negative claims | Missed requirement gaps | Pronoun-rejected responses | Suggestion-rejected responses |",
-    "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+    "| Model | Set | Scenarios | Explanations accepted | Score-only fallbacks | Not run | Needs human review | Retries | HTTP errors | Invalid JSON | Schema-invalid responses | Ungrounded responses | Invented positive claims | Invented negative claims | Missed requirement gaps | Pronoun-rejected responses | Suggestion-rejected responses | Free-text-credential-rejected responses |",
+    "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ...denomLines.map((l) => {
       const kv = Object.fromEntries(l.replace("B7_DENOM ", "").split(" ").map((p) => p.split("=")));
-      return `| ${kv.model} | ${kv.set} | ${kv.scenarios} | ${kv.explanations} | ${kv.score_only_fallbacks} | ${kv.not_run} | ${kv.needs_human_review} | ${kv.retries} | ${kv.http_errors} | ${kv.invalid_json} | ${kv.schema_invalid_responses} | ${kv.ungrounded_responses} | ${kv.invented_positive_claims} | ${kv.invented_negative_claims} | ${kv.missed_requirement_gaps} | ${kv.pronoun_rejected_responses} | ${kv.suggestion_rejected_responses} |`;
+      return `| ${kv.model} | ${kv.set} | ${kv.scenarios} | ${kv.explanations} | ${kv.score_only_fallbacks} | ${kv.not_run} | ${kv.needs_human_review} | ${kv.retries} | ${kv.http_errors} | ${kv.invalid_json} | ${kv.schema_invalid_responses} | ${kv.ungrounded_responses} | ${kv.invented_positive_claims} | ${kv.invented_negative_claims} | ${kv.missed_requirement_gaps} | ${kv.pronoun_rejected_responses} | ${kv.suggestion_rejected_responses} | ${kv.credential_rejected_responses} |`;
     }),
     "",
     "Invented negative claims = gaps citing a requirement not in the vacancy, or contradicting candidate evidence. Missed requirement gaps = an education or experience requirement the candidate evidence does not meet, with no gap listed (an unsupported positive statement).",

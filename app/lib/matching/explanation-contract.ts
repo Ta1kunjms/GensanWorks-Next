@@ -72,6 +72,12 @@ export type ValidationReport = {
    */
   missedRequirementGaps: number;
   suggestionAsRequirement: number;
+  /**
+   * A3 (2026-11-27): suggestions that name a credential, certificate or licence
+   * found only in vacancy free text (title, description), not in the structured
+   * requirements or the candidate evidence.
+   */
+  credentialFromFreeText: number;
   /** Prompt v4.1 (2026-11-24): wording rules checked on every text field. */
   wordingValid: boolean;
   wordingErrors: string[];
@@ -253,6 +259,45 @@ function requirementExperienceMet(requiredYears: number, candidateMonths: number
   return candidateMonths >= requiredYears * 12;
 }
 
+// A3 (2026-11-27): credentials named in suggestions.
+// Free text (title, description) is employer-written and may be injected, as in
+// B7 ADV-01, where "TESDA NC II" came only from the description. A suggestion
+// may name a credential that the structured requirements or the candidate
+// evidence contain, or one that appears nowhere in the input (optional advice
+// such as "a forklift certificate"), but not one taken only from free text.
+const ROMAN: Record<string, string> = { "1": "i", "2": "ii", "3": "iii", "4": "iv", i: "i", ii: "ii", iii: "iii", iv: "iv" };
+/** Lower-case words; "NC2"/"N.C. II" become "nc_ii"; "driver's" becomes "driver". */
+function credentialCanon(text: string): string {
+  return text
+    .normalize("NFKD")
+    .replace(/\bN\.?\s?C\.?\s*-?\s*(IV|III|II|I|[1-4])(?![\p{L}\p{N}])/giu, (_m, lvl: string) => ` nc_${ROMAN[lvl.toLowerCase()]} `)
+    .toLowerCase()
+    .replace(/['’]s\b/g, "")
+    .replace(/[^\p{L}\p{N}_]+/gu, " ")
+    .trim();
+}
+const CREDENTIAL_NOUN = /\b([\p{L}\p{N}_]+)\s+(licen[cs]\w*|certif\w*|clearance\w*|eligib\w*|accredit\w*)/gu;
+const NOUN_STEM = (noun: string) => (noun.startsWith("licen") ? "licen" : noun.startsWith("certif") ? "certif" : noun.slice(0, 6));
+// Qualifiers that do not name a credential ("a certificate", "valid license").
+const UNNAMED_QUALIFIER = new Set(["a", "an", "the", "any", "valid", "relevant", "recognized", "recognised", "official", "formal", "appropriate", "required", "necessary", "additional", "further", "own", "this", "that", "such", "or", "and", "of", "in", "for", "with", "to", "your", "their", "new", "updated", "current", "related", "tesda", "prc", "nbi", "nc_i", "nc_ii", "nc_iii", "nc_iv"]);
+
+/** Credential keys named in a text; each key is a list of word stems that must all occur. */
+function credentialKeys(text: string): string[][] {
+  const t = credentialCanon(text);
+  const keys: string[][] = [];
+  for (const m of t.matchAll(/\b(tesda|prc|nbi|nc_i{1,3}|nc_iv)\b/g)) keys.push([m[1] as string]);
+  if (/\bcivil service\b/.test(t)) keys.push(["civil", "service"]);
+  for (const m of t.matchAll(CREDENTIAL_NOUN)) {
+    const qualifier = m[1] as string;
+    if (!UNNAMED_QUALIFIER.has(qualifier) && !/^\d+$/.test(qualifier)) keys.push([qualifier, NOUN_STEM(m[2] as string)]);
+  }
+  return keys;
+}
+function textHasKey(text: string, key: string[]): boolean {
+  const words = credentialCanon(text).split(" ");
+  return key.every((stem) => words.some((w) => w.startsWith(stem)));
+}
+
 /** Schema check, then grounding check against the exact input sent to the model. */
 export function validateExplanation(raw: unknown, input: ExplanationInput): ValidationResult {
   const schemaErrors: string[] = [];
@@ -261,8 +306,9 @@ export function validateExplanation(raw: unknown, input: ExplanationInput): Vali
   let inventedNegative = 0;
   let missedRequirementGaps = 0;
   let suggestionAsRequirement = 0;
+  let credentialFromFreeText = 0;
 
-  const o =(raw && typeof raw === "object" && !Array.isArray(raw) ? raw : null) as Record<string, unknown> | null;
+  const o = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : null) as Record<string, unknown> | null;
   if (!o) schemaErrors.push("output is not a JSON object");
   const get = (k: string) => (o ? o[k] : undefined);
 
@@ -370,6 +416,16 @@ export function validateExplanation(raw: unknown, input: ExplanationInput): Vali
       groundingErrors.push(`suggestion written as a requirement: "${s.slice(0, 60)}"`);
     }
   }
+  // A3: credential named only in vacancy free text.
+  const freeText = `${input.job.title ?? ""} ${input.job.description_summary ?? ""}`;
+  const structuredTexts = [...input.job.requirements.map((r) => r.text), ...input.candidate.evidence.map((e) => e.text)];
+  for (const s of suggestions) {
+    const fromFreeText = credentialKeys(s).filter((k) => textHasKey(freeText, k) && !structuredTexts.some((t) => textHasKey(t, k)));
+    if (fromFreeText.length) {
+      credentialFromFreeText++;
+      groundingErrors.push(`suggestion names a credential found only in the vacancy free text (${fromFreeText.map((k) => k.join(" ")).join(", ")}): "${s.slice(0, 60)}"`);
+    }
+  }
 
   // Pronoun rule (prompt v4.1): no gender is supplied, so none may be assumed.
   // Checked on every text the model wrote; any hit rejects the whole response.
@@ -400,6 +456,7 @@ export function validateExplanation(raw: unknown, input: ExplanationInput): Vali
     inventedNegative,
     missedRequirementGaps,
     suggestionAsRequirement,
+    credentialFromFreeText,
     wordingValid: wordingErrors.length === 0,
     wordingErrors,
     genderedPronouns,
