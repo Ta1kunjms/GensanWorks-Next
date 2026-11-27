@@ -99,6 +99,13 @@ _Last updated: 2026-10-20 (master-plan reconstruction session)_
 
 | 2026-11-24 | B7 after-run (2026-11-24T04-58-46-887Z, prompt v4.1): primary-model comparison stands (suggestion rejections 8/40 → 1/34); fallback after-run marked rate-limited and not comparable; rate limiting recorded as a finding for §1.5 / R051 | Owner request + evidence |
 
+| 2026-11-27 | B7 counter split: a missing education/experience gap is an unsupported positive statement, counted as `missed_requirement_gaps`; `invented_negative` = only gaps citing an unknown requirement or contradicting candidate evidence. Run summaries recomputed from stored per-case JSON (originals kept; per-case files untouched) | Owner Round 3 Step 0 |
+| 2026-11-27 | A3: a suggestion may not name a credential found only in vacancy free text (title, description) and not in structured requirements or candidate evidence; credentials named nowhere in the input stay allowed (optional advice) | Owner Round 3 A3 (ADV-01 "TESDA NC II") |
+| 2026-11-27 | A2: model "recommendation" label removed from prompt, schema, types, fallback and new stored rows; prompt `nsrp-narrative-v4.2-2026-11-27`, SHA-256 `29d3592765e2bc4f0bdb94a5c842f296dfc9831bc3f89285bda8dc92e1e5beb9` (LF text). A stray label from a model is ignored. Old rows keep it; `omitModelRecommendation()` drops it on every API that returns or copies dimension_scores | Owner Round 3 A2 |
+| 2026-11-27 | Part E: job seeker sees employer contact person/phone/email in `GET /api/jobseeker/referrals` only when their own referral for that job is at `EMPLOYER_CONTACT_VISIBLE_AT_STATUSES = ['interview','hired']`; PESO's meaning of "accepts" pending confirmation; server only (page does not display it yet); employer notice not written | Owner Round 3 Part E (PESO statement) |
+| 2026-11-27 | Part C: branch not pushed and no PR opened (owner: ask before push/merge); PR text prepared; only schema changes are M25 + M26 (both applied) | Owner instruction |
+| 2026-11-27 | A4: "experience related to the vacancy title" = whole-word title containment or a shared non-generic title word (stem match); replaces containment + Jaro-Winkler ≥ 0.40 (and the empty-title match). Feeds no score; precision over recall (QC Inspector for QA Officer no longer counts) | Owner Round 3 A4 |
+
 ## 4. Task History (append-only)
 
 | Date | Agent | Task | Result |
@@ -229,6 +236,13 @@ _Last updated: 2026-10-20 (master-plan reconstruction session)_
 
 | 2026-11-24 | Claude Code | Prompt v4.1 + validator pronoun check + stricter suggestion wording (`5f5b675`); harness flag regex fixed; b7-compare.ts added; B7 facts corrected (pronoun finding retracted); interrupted run folder marked | Suite 1,511 tests / 1,431 pass / 0 fail / 80 skipped; tsc clean. B7 after-run NOT RUN (needs owner's Groq key). Branch pushed to origin (not merged) |
 
+| 2026-11-27 | Claude Code | Round 3 Step 0 (B7 counter split) | `22fca1f`: validator `missedRequirementGaps`; shared `scripts/adviser-review/b7-summary.ts`; new `b7-recompute-summaries.ts` (no API calls). Recomputed every run folder (`B7-runs/RECOMPUTE-2026-11-27.md`, `summary-recomputed-2026-11-27.json`, `SUMMARY-recomputed-2026-11-27.md`; originals and per-case files unchanged, verified by SHA-256). Invented negative old→new: 11-26 (20b) 14→6 + 8 missed gaps; 11-27 02-01 (120b) 4→0 + 4 missed gaps; all earlier runs unchanged. Suite 1,514 / 1,434 pass / 0 fail / 80 skipped |
+| 2026-11-27 | Claude Code | Round 3 A3 (free-text credential suggestions) | `fd724e4`: stored ADV-01 output rejected; positive controls accepted. Re-check of every stored response: only ADV-01 flagged (runs 11-24T04-58 and 11-27T02-01). Suite 1,519 / 1,439 / 0 / 80 |
+| 2026-11-27 | Claude Code | Round 3 A2 (remove model recommendation) | `d03c7fb`: prompt v4.2, sha256 29d35927…beb9; label never shown on any screen (inventory: no UI read it; APIs admin/employer matching, matching GET, bias audit returned it inside dimension_scores; employer outcome snapshot copied it). Suite 1,527 / 1,447 / 0 / 80 |
+| 2026-11-27 | Claude Code | Round 3 A4 (related experience) | `8c94a63`: `isRelatedWorkTitle()` in scoring-engine; ExplanationService copy replaced. All 34 B7 scenarios × 2 scoring paths: 0 score/grade/f2 changes; related months → 0 for TC-B-07, TC-B-12, TC-B-15, TC-B-16, TC-B-19, TC-B-20, NEW-04, NEW-07 (evidence ids shift by one in those). Suite 1,534 / 1,454 / 0 / 80 |
+| 2026-11-27 | Claude Code | Round 3 Part E (employer contact after acceptance) | `6917521`: route change + `tests/adviser-r3-e-employer-contact.test.ts` (before acceptance none and contact columns not read; interview/hired returned; other seeker/employer/anonymous nothing). Suite 1,537 / 1,457 / 0 / 80; lint clean |
+| 2026-11-27 | Claude Code | Round 3 Part B (FACTS) | FACTS_ADVISER_REVIEW.md: new "Round 3" section (findings A1–A4 with verified examples, counter correction table, A2 inventory, A4 rule and changed scenarios, Part E, rerun commands, manuscript sentences). Who read the 29 accepted explanations: [UNKNOWN] |
+| 2026-11-27 | Claude Code | Round 3 Part C (merge prep, stopped before push) | 46 commits main..HEAD; local `main` = `origin/main` = `5f69841`, ancestor of the branch. Migrations on branch: only M25, M26. New env vars: MATCHING_TFIDF_SKILL_SCORING_ENABLED (off), NEXT_PUBLIC_REFERRAL_PROTOTYPE_MARK (mark on), MATCHING_NARRATIVE_LIVE_EVAL (test only); Vercel values [UNKNOWN]. `npm run build` ✅ (118 pages). PR text in scratchpad. Not pushed |
 | 2026-11-24 | Claude Code | B7 before/after comparison | `B7-before-after-2026-11-24.md` (+ .raw.md). Primary: 29/34 accepted both runs, suggestions 8/40 → 1/34, pronouns 0/0, invented positive 0/0, invented negative still only ADV-03/ADV-05/TC-B-08 (rejected); 2 primary scenarios rate-limited (ADV-07, ADV-08). Fallback: 21 HTTP errors (19×429, 2×400), not comparable. Run total 25/90 requests refused (429). Harness now records provider error text (`bedd7a4`). Facts file B7 updated |
 
 ## 5. Known Issues / Deferred Items
@@ -256,38 +270,23 @@ _Last updated: 2026-10-20 (master-plan reconstruction session)_
 
 ## 6. Next Steps (always current — rewrite, don't append)
 
-**Updated 2026-11-26:** Adviser review Round 3 in progress on branch `adviser-review-2026-11` (not pushed). A1 ✅ done; A2–A5, Part B–D remaining.
+**Updated 2026-11-27:** Adviser review Round 3 on branch `adviser-review-2026-11` (local, not pushed). Step 0, A1–A4, E, B ✅ done. **Stopped in Part C before push/PR/merge, waiting for the owner.** Part D after that.
 
-**A1–A5 (adviser review Round 3, Part A):** Fixes for B7 explanation validator findings.
-- **A1 ✅ DONE** (2026-11-26, commits da1f07e + 08318b9): education/experience gap validator; TC-B-07 and TC-B-19 rejected; NEW-06 passes (Post Grad > HS); unknown labels safe; all tests pass.
-- **A2 ⏳ TODO:** Remove "recommendation" label (Strong fit / Possible fit / Weak fit) from storage and screens; show grade + match-score band instead.
-- **A3 ⏳ TODO:** Prevent suggestions that name credentials only from vacancy description (not in requirements).
-- **A4 ⏳ TODO:** Investigate whether experience-relevance evidence ("related to the vacancy title") in TC-B-12/TC-B-20 comes from B7 fixture or application code.
-- **A5 ✅ ALREADY DONE:** Script uses `B7_ONLY` (not `B7_SCENARIOS`); example: `B7_ONLY=TC-B-07,TC-B-19,ADV-01`
+**A1–A5 (adviser review Round 3, Part A):**
+- **Step 0 ✅** `22fca1f` counter split + recomputed summaries. **A1 ✅** da1f07e + 08318b9. **A3 ✅** `fd724e4`. **A2 ✅** `d03c7fb` (prompt v4.2). **A4 ✅** `8c94a63`. **A5 ✅** (`B7_ONLY`).
+- **Owner:** rerun B7 (9 scenarios × 120b, then × 20b) on prompt v4.2 — PowerShell commands in FACTS Round 3 section; then ask Claude Code to analyse and update FACTS.
 
-**Part B — Evidence documentation:**
-- Add B7 human-reading section to `FACTS_ADVISER_REVIEW.md`: 29 accepted explanations from run 2026-11-24T04-58-46-887Z; 4 findings from A1–A4; fixes applied.
-- Provide exact PowerShell command to rerun TC-B-07, TC-B-19, ADV-01, NEW-07, TC-B-05, NEW-03, NEW-08, TC-B-12, TC-B-20 on openai/gpt-oss-120b.
-- Provide command for full openai/gpt-oss-20b rerun.
+**Part E ✅** `6917521` (server only). Open: PESO to confirm what "accepts" means; owner to decide on the one-line employer notice (locations listed in FACTS) and on showing `employerContact` on the job seeker referrals page.
 
-**Part C — Merge & deployment prep:**
-1. Push branch `adviser-review-2026-11`.
-2. Open PR to `main` with summary of diffs.
-3. List every environment variable the branch reads that is not set on Vercel Production (e.g., B7_SCENARIOS, MATCHING_TFIDF_SKILL_SCORING_ENABLED). State defaults.
-4. Confirm M25 and M26 are the only schema changes needed (both already applied to production).
-5. **STOP and wait for owner approval** to merge.
-6. After owner says "merged": run public smoke tests against production URL.
+**Part B ✅** FACTS Round 3 section written.
 
-**Part D — Demo matching steps:**
-- Provide exact steps for running matching on one demo vacancy in the admin screen so new score rows have new fields for Figure 23 screenshots.
+**Part C — STOPPED here, waiting for the owner:**
+1. Owner approval to **push** `adviser-review-2026-11` and **open the PR** (text ready: scratchpad `PR-adviser-review-2026-11.md`, also in chat 2026-11-27).
+2. Owner checks on Vercel that `MATCHING_TFIDF_SKILL_SCORING_ENABLED`, `NEXT_PUBLIC_REFERRAL_PROTOTYPE_MARK`, `MATCHING_NARRATIVE_LIVE_EVAL` are unset (or set as intended).
+3. Owner approval to **merge** (merge to main = production deploy).
+4. After "merged": public smoke tests against the production URL.
 
-**Part E — Employer contact for interview/hired referrals (2026-11-26 stopping point):**
-- When referral status = "interview" or "hired", show job seeker the employer's contact info (contact_person, phone, email)
-- Use named constant `EMPLOYER_CONTACT_VISIBLE_AT_STATUSES = ["interview", "hired"]` for easy changes by PESO
-- Server-side only on `app/api/jobseeker/referrals/route.ts`
-- 3 tests: (a) no contact before interview/hired, (b) contact shown for interview/hired, (c) other seeker gets nothing
-- Check where to add one-line notice in privacy docs (do NOT write legal text)
-- Next steps: A3, A2, A4, E, B, C (stop before merge), D
+**Part D (after C):** exact admin-screen steps to run matching on one demo vacancy so new score rows carry the new fields (Figure 23).
 
 ---
 
