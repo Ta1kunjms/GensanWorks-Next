@@ -62,7 +62,15 @@ export type ValidationReport = {
   schemaErrors: string[];
   groundingErrors: string[];
   inventedPositive: number;
+  /** Gaps that cite a requirement not in the vacancy, or that contradict candidate evidence. */
   inventedNegative: number;
+  /**
+   * Education or experience requirements the candidate evidence does not meet,
+   * but for which the response listed no gap. Leaving out such a gap claims or
+   * implies the requirement was met: an unsupported positive statement, not an
+   * invented negative one (counter split 2026-11-27).
+   */
+  missedRequirementGaps: number;
   suggestionAsRequirement: number;
   /** Prompt v4.1 (2026-11-24): wording rules checked on every text field. */
   wordingValid: boolean;
@@ -251,9 +259,10 @@ export function validateExplanation(raw: unknown, input: ExplanationInput): Vali
   const groundingErrors: string[] = [];
   let inventedPositive = 0;
   let inventedNegative = 0;
+  let missedRequirementGaps = 0;
   let suggestionAsRequirement = 0;
 
-  const o = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : null) as Record<string, unknown> | null;
+  const o =(raw && typeof raw === "object" && !Array.isArray(raw) ? raw : null) as Record<string, unknown> | null;
   if (!o) schemaErrors.push("output is not a JSON object");
   const get = (k: string) => (o ? o[k] : undefined);
 
@@ -339,7 +348,7 @@ export function validateExplanation(raw: unknown, input: ExplanationInput): Vali
         const candEdu = input.candidate.evidence.find((e) => e.type === "education_level");
         const candEduText = candEdu?.text ?? null;
         if (!requirementEducationMet(req.text, candEduText)) {
-          inventedNegative++;
+          missedRequirementGaps++;
           groundingErrors.push(`education requirement gap missing: requirement "${req.text}" but candidate has "${candEduText ?? "no information"}"`);
         }
       }
@@ -349,7 +358,7 @@ export function validateExplanation(raw: unknown, input: ExplanationInput): Vali
         const requiredYears = Number(req.text.match(/(\d+)\s+year/i)?.[1] ?? 0);
         const candMonths = getExperienceMonths(input.candidate.evidence);
         if (!requirementExperienceMet(requiredYears, candMonths)) {
-          inventedNegative++;
+          missedRequirementGaps++;
           groundingErrors.push(`experience requirement gap missing: requirement "${req.text}" but candidate has ${candMonths} months`);
         }
       }
@@ -389,6 +398,7 @@ export function validateExplanation(raw: unknown, input: ExplanationInput): Vali
     groundingErrors,
     inventedPositive,
     inventedNegative,
+    missedRequirementGaps,
     suggestionAsRequirement,
     wordingValid: wordingErrors.length === 0,
     wordingErrors,

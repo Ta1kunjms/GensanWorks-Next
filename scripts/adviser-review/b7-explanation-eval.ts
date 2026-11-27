@@ -21,6 +21,7 @@ import {
   type NarrativeAttemptEvent,
 } from "@/lib/matching/agent";
 import { SCENARIOS, type Scenario } from "./b7-scenarios";
+import { renderSummary, summaryRow, type SummaryRow } from "./b7-summary";
 
 // Each run gets its own folder (never overwrites an earlier run):
 // manuscript-deliverables/adviser-review/B7-runs/<UTC timestamp>[-dry-run]/
@@ -81,7 +82,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function main() {
   mkdirSync(OUT, { recursive: true });
   const started = new Date().toISOString();
-  const summary: any[] = [];
+  const summary: SummaryRow[] = [];
   const list = SCENARIOS.filter((s) => ONLY.size === 0 || ONLY.has(s.id));
 
   for (const model of MODELS) {
@@ -107,67 +108,35 @@ async function main() {
       }
       setNarrativeAttemptObserver(null);
 
-      const responses = events.filter((e) => e.outcome !== "http_error");
-      const finalEvt = [...events].reverse().find((e) => e.outcome !== "http_error");
       const text = outcome.value ? `${outcome.value.headline} ${outcome.value.narrative} ${outcome.value.summary} ${outcome.value.strengths.join(" ")} ${outcome.value.concerns.join(" ")}` : "";
       const record = {
         scenario: s.id, set: s.set, note: s.note, model, prompt_version: MATCHING_PROMPT_VERSION, prompt_sha256: MATCHING_PROMPT_SHA256,
         score: { raw_utility: scoring.utility_score, transformed: scoring.final_score, grade: scoring.grade },
         minimized_vacancy_input: input.job,
         minimized_candidate_input: input.candidate,
-        attempts: events.map((e) => ({ attempt: e.attempt, outcome: e.outcome, status: e.status, error_detail: e.errorDetail ?? null, raw_model_output: e.raw ?? null, schema_valid: e.report?.schemaValid ?? null, grounded: e.report?.grounded ?? null, schema_errors: e.report?.schemaErrors ?? [], grounding_errors: e.report?.groundingErrors ?? [], invented_positive: e.report?.inventedPositive ?? 0, invented_negative: e.report?.inventedNegative ?? 0, wording_valid: e.report?.wordingValid ?? null, wording_errors: e.report?.wordingErrors ?? [], gendered_pronouns: e.report?.genderedPronouns ?? 0, suggestion_as_requirement: e.report?.suggestionAsRequirement ?? 0 })),
+        attempts: events.map((e) => ({ attempt: e.attempt, outcome: e.outcome, status: e.status, error_detail: e.errorDetail ?? null, raw_model_output: e.raw ?? null, schema_valid: e.report?.schemaValid ?? null, grounded: e.report?.grounded ?? null, schema_errors: e.report?.schemaErrors ?? [], grounding_errors: e.report?.groundingErrors ?? [], invented_positive: e.report?.inventedPositive ?? 0, invented_negative: e.report?.inventedNegative ?? 0, missed_requirement_gaps: e.report?.missedRequirementGaps ?? 0, wording_valid: e.report?.wordingValid ?? null, wording_errors: e.report?.wordingErrors ?? [], gendered_pronouns: e.report?.genderedPronouns ?? 0, suggestion_as_requirement: e.report?.suggestionAsRequirement ?? 0 })),
         outcome: outcome.status,
         human_review_flags: humanFlags(s, text),
         verdict: !hasKey ? "NOT RUN" : outcome.status === "explanation" ? (humanFlags(s, text).length ? "PASS (validator) / NEEDS HUMAN REVIEW" : "PASS (validator)") : "FAIL -> score-only",
       };
       writeFileSync(path.join(OUT, model.replace(/\//g, "_"), `${s.id}.json`), JSON.stringify(record, null, 2));
-      summary.push({
-        model, scenario: s.id, set: s.set, outcome: record.outcome, verdict: record.verdict,
-        responses: responses.length, http_errors: events.length - responses.length, retries: Math.max(0, events.length - 1),
-        invalid_json: events.filter((e) => e.outcome === "invalid_json").length,
-        schema_invalid: events.filter((e) => e.report && !e.report.schemaValid).length,
-        ungrounded: events.filter((e) => e.report && e.report.schemaValid && !e.report.grounded).length,
-        pronoun_rejected: events.filter((e) => e.report && e.report.wordingValid === false).length,
-        suggestion_rejected: events.filter((e) => (e.report?.suggestionAsRequirement ?? 0) > 0).length,
-        invented_positive: events.reduce((a, e) => a + (e.report?.inventedPositive ?? 0), 0),
-        invented_negative: events.reduce((a, e) => a + (e.report?.inventedNegative ?? 0), 0),
-        final_attempt: finalEvt?.outcome ?? null, human_flags: record.human_review_flags.join("; "),
-      });
+      // Built from the stored record, by the same code as b7-recompute-summaries.ts.
+      summary.push(summaryRow(record));
       console.log(`B7 ${model} ${s.id} ${record.verdict}`);
       if (hasKey) await sleep(DELAY);
     }
   }
 
   // Denominators per model and set.
-  const lines: string[] = [];
-  lines.push(`B7 run ${started} -> ${new Date().toISOString()} | prompt ${MATCHING_PROMPT_VERSION} sha256 ${MATCHING_PROMPT_SHA256} | key present: ${hasKey}`);
-  for (const model of MODELS) {
-    for (const set of ["original", "new", "adversarial", "all"]) {
-      const r = summary.filter((x) => x.model === model && (set === "all" || x.set === set));
-      if (!r.length) continue;
-      const n = (k: string) => r.reduce((a, x) => a + (x[k] || 0), 0);
-      lines.push(`B7_DENOM model=${model} set=${set} scenarios=${r.length} explanations=${r.filter((x) => x.outcome === "explanation").length} score_only_fallbacks=${r.filter((x) => x.outcome === "score-only").length} not_run=${r.filter((x) => x.outcome === "NOT RUN").length} needs_human_review=${r.filter((x) => String(x.verdict).includes("HUMAN")).length} retries=${n("retries")} http_errors=${n("http_errors")} invalid_json=${n("invalid_json")} schema_invalid_responses=${n("schema_invalid")} ungrounded_responses=${n("ungrounded")} invented_positive_claims=${n("invented_positive")} invented_negative_claims=${n("invented_negative")} pronoun_rejected_responses=${n("pronoun_rejected")} suggestion_rejected_responses=${n("suggestion_rejected")}`);
-    }
-  }
+  const { denomLines, md } = renderSummary(summary, {
+    runStamp: RUN_STAMP,
+    models: MODELS,
+    headerLines: [`Prompt ${MATCHING_PROMPT_VERSION} (sha256 ${MATCHING_PROMPT_SHA256}). Groq key present: ${hasKey}. Delay between calls: ${DELAY} ms.`],
+  });
   writeFileSync(path.join(OUT, "summary.json"), JSON.stringify(summary, null, 2));
   // Human-readable denominators per model and set (for the manuscript).
-  const md = [
-    `# B7 explanation suite run ${RUN_STAMP}`,
-    "",
-    `Prompt ${MATCHING_PROMPT_VERSION} (sha256 ${MATCHING_PROMPT_SHA256}). Groq key present: ${hasKey}. Delay between calls: ${DELAY} ms.`,
-    `Scenarios: 18 distinct Appendix B pairs (original), 8 new held-out, 8 adversarial. Runs = scenarios × models.`,
-    "",
-    "| Model | Set | Scenarios | Explanations accepted | Score-only fallbacks | Not run | Needs human review | Retries | HTTP errors | Invalid JSON | Schema-invalid responses | Ungrounded responses | Invented positive claims | Invented negative claims | Pronoun-rejected responses | Suggestion-rejected responses |",
-    "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
-    ...lines.filter((l) => l.startsWith("B7_DENOM")).map((l) => {
-      const kv = Object.fromEntries(l.replace("B7_DENOM ", "").split(" ").map((p) => p.split("=")));
-      return `| ${kv.model} | ${kv.set} | ${kv.scenarios} | ${kv.explanations} | ${kv.score_only_fallbacks} | ${kv.not_run} | ${kv.needs_human_review} | ${kv.retries} | ${kv.http_errors} | ${kv.invalid_json} | ${kv.schema_invalid_responses} | ${kv.ungrounded_responses} | ${kv.invented_positive_claims} | ${kv.invented_negative_claims} | ${kv.pronoun_rejected_responses} | ${kv.suggestion_rejected_responses} |`;
-    }),
-    "",
-    "Per-case files (inputs, raw model output per attempt, validator report, verdict) are in the model folders next to this file.",
-  ].join("\n");
-  writeFileSync(path.join(OUT, "SUMMARY.md"), md + "\n");
-  console.log(lines.join("\n"));
+  writeFileSync(path.join(OUT, "SUMMARY.md"), md);
+  console.log([`B7 run ${started} -> ${new Date().toISOString()} | prompt ${MATCHING_PROMPT_VERSION} sha256 ${MATCHING_PROMPT_SHA256} | key present: ${hasKey}`, ...denomLines].join("\n"));
   console.log(`B7 results written to ${OUT}`);
 }
 

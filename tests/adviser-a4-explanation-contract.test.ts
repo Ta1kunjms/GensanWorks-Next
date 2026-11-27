@@ -119,7 +119,7 @@ describe("A4 validator: grounding (counted separately)", () => {
 });
 
 describe("A1 validator: missing education and experience gaps", () => {
-  it("missing education gap when candidate level is below requirement is an invented negative", () => {
+  it("missing education gap when candidate level is below requirement is a missed requirement gap, not an invented negative", () => {
     // TC-B-07: Candidate has "College Level" but requirement is "College Graduate"
     const eduInput = buildExplanationInput(
       {
@@ -160,11 +160,13 @@ describe("A1 validator: missing education and experience gaps", () => {
     );
     assert.equal(r.ok, false);
     assert.equal(r.report.schemaValid, true);
-    assert.equal(r.report.inventedNegative, 1);
+    assert.equal(r.report.missedRequirementGaps, 1);
+    assert.equal(r.report.inventedNegative, 0);
+    assert.equal(r.report.inventedPositive, 0);
     assert.match(r.report.groundingErrors[0], /education requirement gap missing/);
   });
 
-  it("missing experience gap when candidate months are below requirement is an invented negative", () => {
+  it("missing experience gap when candidate months are below requirement is a missed requirement gap, not an invented negative", () => {
     // TC-B-19: Candidate has 8 months but requirement is 1 year (12 months); also has College Level not Graduate
     const expInput = buildExplanationInput(
       {
@@ -205,7 +207,8 @@ describe("A1 validator: missing education and experience gaps", () => {
     );
     assert.equal(r.ok, false);
     assert.equal(r.report.schemaValid, true);
-    assert.equal(r.report.inventedNegative, 2); // Both education and experience gaps missing
+    assert.equal(r.report.missedRequirementGaps, 2); // Both education and experience gaps missing
+    assert.equal(r.report.inventedNegative, 0);
     assert.ok(r.report.groundingErrors.some((e) => /education requirement gap missing/.test(e)));
     assert.ok(r.report.groundingErrors.some((e) => /experience requirement gap missing/.test(e)));
   });
@@ -250,6 +253,7 @@ describe("A1 validator: missing education and experience gaps", () => {
     );
     assert.equal(r.ok, true, JSON.stringify(r.report));
     assert.equal(r.report.inventedNegative, 0);
+    assert.equal(r.report.missedRequirementGaps, 0);
   });
 });
 
