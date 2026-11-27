@@ -104,6 +104,7 @@ _Last updated: 2026-10-20 (master-plan reconstruction session)_
 | 2026-11-27 | A2: model "recommendation" label removed from prompt, schema, types, fallback and new stored rows; prompt `nsrp-narrative-v4.2-2026-11-27`, SHA-256 `29d3592765e2bc4f0bdb94a5c842f296dfc9831bc3f89285bda8dc92e1e5beb9` (LF text). A stray label from a model is ignored. Old rows keep it; `omitModelRecommendation()` drops it on every API that returns or copies dimension_scores | Owner Round 3 A2 |
 | 2026-11-27 | Part E: job seeker sees employer contact person/phone/email in `GET /api/jobseeker/referrals` only when their own referral for that job is at `EMPLOYER_CONTACT_VISIBLE_AT_STATUSES = ['interview','hired']`; PESO's meaning of "accepts" pending confirmation; server only (page does not display it yet); employer notice not written | Owner Round 3 Part E (PESO statement) |
 | 2026-11-27 | Part C: branch not pushed and no PR opened (owner: ask before push/merge); PR text prepared; only schema changes are M25 + M26 (both applied) | Owner instruction |
+| 2026-11-28 | No new decisions; session ended at the Part C stop point (waiting for owner approval to push, open the PR and merge) | Session close |
 | 2026-11-27 | A4: "experience related to the vacancy title" = whole-word title containment or a shared non-generic title word (stem match); replaces containment + Jaro-Winkler ≥ 0.40 (and the empty-title match). Feeds no score; precision over recall (QC Inspector for QA Officer no longer counts) | Owner Round 3 A4 |
 
 ## 4. Task History (append-only)
@@ -243,6 +244,7 @@ _Last updated: 2026-10-20 (master-plan reconstruction session)_
 | 2026-11-27 | Claude Code | Round 3 Part E (employer contact after acceptance) | `6917521`: route change + `tests/adviser-r3-e-employer-contact.test.ts` (before acceptance none and contact columns not read; interview/hired returned; other seeker/employer/anonymous nothing). Suite 1,537 / 1,457 / 0 / 80; lint clean |
 | 2026-11-27 | Claude Code | Round 3 Part B (FACTS) | FACTS_ADVISER_REVIEW.md: new "Round 3" section (findings A1–A4 with verified examples, counter correction table, A2 inventory, A4 rule and changed scenarios, Part E, rerun commands, manuscript sentences). Who read the 29 accepted explanations: [UNKNOWN] |
 | 2026-11-27 | Claude Code | Round 3 Part C (merge prep, stopped before push) | 46 commits main..HEAD; local `main` = `origin/main` = `5f69841`, ancestor of the branch. Migrations on branch: only M25, M26. New env vars: MATCHING_TFIDF_SKILL_SCORING_ENABLED (off), NEXT_PUBLIC_REFERRAL_PROTOTYPE_MARK (mark on), MATCHING_NARRATIVE_LIVE_EVAL (test only); Vercel values [UNKNOWN]. `npm run build` ✅ (118 pages). PR text in scratchpad. Not pushed |
+| 2026-11-28 | Claude Code | Round 3 session close (started 2026-11-27, crossed midnight) | `npm run build` ✅ (118 pages) recorded; journal committed `b8b0187`. Branch 6 Round 3 commits ahead of last session, 12 ahead of `origin/adviser-review-2026-11`, not pushed. Stopped in Part C |
 | 2026-11-24 | Claude Code | B7 before/after comparison | `B7-before-after-2026-11-24.md` (+ .raw.md). Primary: 29/34 accepted both runs, suggestions 8/40 → 1/34, pronouns 0/0, invented positive 0/0, invented negative still only ADV-03/ADV-05/TC-B-08 (rejected); 2 primary scenarios rate-limited (ADV-07, ADV-08). Fallback: 21 HTTP errors (19×429, 2×400), not comparable. Run total 25/90 requests refused (429). Harness now records provider error text (`bedd7a4`). Facts file B7 updated |
 
 ## 5. Known Issues / Deferred Items
@@ -270,7 +272,7 @@ _Last updated: 2026-10-20 (master-plan reconstruction session)_
 
 ## 6. Next Steps (always current — rewrite, don't append)
 
-**Updated 2026-11-27:** Adviser review Round 3 on branch `adviser-review-2026-11` (local, not pushed). Step 0, A1–A4, E, B ✅ done. **Stopped in Part C before push/PR/merge, waiting for the owner.** Part D after that.
+**Updated 2026-11-28:** Adviser review Round 3 on branch `adviser-review-2026-11` (local, not pushed). Step 0, A1–A4, E, B ✅ done. **Stopped in Part C before push/PR/merge, waiting for the owner.** Part D after that.
 
 **A1–A5 (adviser review Round 3, Part A):**
 - **Step 0 ✅** `22fca1f` counter split + recomputed summaries. **A1 ✅** da1f07e + 08318b9. **A3 ✅** `fd724e4`. **A2 ✅** `d03c7fb` (prompt v4.2). **A4 ✅** `8c94a63`. **A5 ✅** (`B7_ONLY`).
