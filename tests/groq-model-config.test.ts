@@ -33,7 +33,8 @@ describe("Groq Model Configuration & Security Auditing", () => {
     assert.equal(result.ok, true);
     if (result.ok) {
       assert.equal(result.value.model, "test-stub");
-      assert.equal(result.value.recommendation, "Strong fit");
+      // A2 (prompt v4.2): no model "recommendation" label, not even from the test stub.
+      assert.equal("recommendation" in result.value, false);
     }
   });
 

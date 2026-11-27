@@ -7,6 +7,7 @@ import { HybridEngine } from "@/lib/matching/engine/HybridEngine";
 import { persistenceEngine } from "@/lib/matching/persistence-engine";
 import { invalidateTFIDFCache } from "@/lib/matching/agent";
 import { matchScoreBand } from "@/lib/matching/score-bands";
+import { omitModelRecommendation } from "@/lib/matching/score-record";
 
 export const dynamic = "force-dynamic";
 
@@ -86,7 +87,7 @@ export async function GET(
       final_score: resolvedScore,
       confidence_band,
       grade: score.grade ?? null,
-      dimensionScores: score.dimension_scores ?? null,
+      dimensionScores: omitModelRecommendation(score.dimension_scores ?? null),
       summary: score.summary ?? score.ai_summary ?? null,
       narrative: (score.dimension_scores as any)?.narrative ?? null,
       strengths: score.strengths ?? score.top_reasons ?? [],
@@ -94,7 +95,7 @@ export async function GET(
       biasFlags: score.constraint_violations ?? [],
       constraint_violations: score.constraint_violations ?? [],
       suitabilityScore: resolvedScore,
-      scoreBreakdown: score.score_breakdown ?? score.dimension_scores ?? null,
+      scoreBreakdown: omitModelRecommendation(score.score_breakdown ?? score.dimension_scores ?? null),
       topReasons: score.top_reasons ?? score.strengths ?? [],
       aiSummary: score.ai_summary ?? score.summary ?? null,
       matchEvidence: score.match_evidence ?? null,

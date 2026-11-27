@@ -41,7 +41,6 @@ const valid = () => ({
   no_gap_statement: null,
   suggestions: ["Could consider a short blueprint-reading course."],
   data_quality_note: null,
-  recommendation: "Strong fit",
 });
 
 describe("A4 explanation input", () => {
@@ -75,7 +74,7 @@ describe("A4 validator: schema", () => {
   it("a gap without status, or a strength without evidence ids, is a schema failure", () => {
     assert.equal(validateExplanation({ ...valid(), gaps: [{ statement: "x", requirement_id: "R2" }] }, input).report.schemaValid, false);
     assert.equal(validateExplanation({ ...valid(), strengths: [{ statement: "Good welder" }] }, input).report.schemaValid, false);
-    assert.equal(validateExplanation({ ...valid(), recommendation: "Hire now" }, input).report.schemaValid, false);
+    // Since prompt v4.2 (A2) a "recommendation" label is not part of the schema; see adviser-r3-a2 test.
   });
 
   it("non-JSON output is reported as invalid_json, not used", () => {

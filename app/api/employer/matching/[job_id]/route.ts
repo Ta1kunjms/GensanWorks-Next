@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getMatchingReportSentAt } from "@/lib/matching/report-sent";
 import { getContactSharingConsent } from "@/lib/contact-sharing";
+import { omitModelRecommendation } from "@/lib/matching/score-record";
 
 export async function GET(
   _req: NextRequest,
@@ -80,7 +81,7 @@ export async function GET(
       // New utility fields
       utilityScore: resolvedScore,
       grade: score.grade ?? null,
-      dimensionScores: score.dimension_scores ?? null,
+      dimensionScores: omitModelRecommendation(score.dimension_scores ?? null),
       skillBreakdown: (score.dimension_scores as { skills?: unknown } | null)?.skills ?? null,
       summary: score.summary ?? score.ai_summary ?? null,
       strengths: score.strengths ?? [],
@@ -90,7 +91,7 @@ export async function GET(
 
       // Legacy fields kept for backward compat with existing UI
       suitabilityScore: resolvedScore,
-      scoreBreakdown: score.dimension_scores ?? null,
+      scoreBreakdown: omitModelRecommendation(score.dimension_scores ?? null),
       topReasons: score.strengths ?? [],
       aiSummary: score.ai_summary ?? score.summary ?? null,
 

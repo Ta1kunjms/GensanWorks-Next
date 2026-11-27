@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
 import { auditDemographicDisparity } from "@/lib/matching/bias-audit";
 import { matchScoreBand } from "@/lib/matching/score-bands";
+import { omitModelRecommendation } from "@/lib/matching/score-record";
 
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -56,7 +57,7 @@ export async function GET(req: NextRequest) {
   const candidates = scoresArr.map((s, idx) => {
     const profile = s.jobseekers;
     const fullName = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "Unknown";
-    const ds = (s.dimension_scores ?? {}) as Record<string, unknown>;
+    const ds = omitModelRecommendation((s.dimension_scores ?? {}) as Record<string, unknown>);
     const rawScore = (s.suitability_score ?? s.utility_score ?? 0) as number;
     const confidenceBand = matchScoreBand(rawScore); // match-score band, 80/60 as in scoring-engine.ts
 

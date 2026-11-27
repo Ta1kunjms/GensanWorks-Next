@@ -164,10 +164,14 @@ async function ensureTFIDFScorer(): Promise<TFIDFScorer | null> {
   }
 }
 
-export const MATCHING_PROMPT_VERSION = "nsrp-narrative-v4.1-2026-11-24";
+// v4.2 (2026-11-27, adviser review Round 3 A2): the model no longer returns a
+// "recommendation" label (Strong/Possible/Weak fit, Flag for review). B7 runs
+// showed it disagreeing with the deterministic grade and the listed gaps; the
+// screens show only the deterministic grade and match-score band.
+export const MATCHING_PROMPT_VERSION = "nsrp-narrative-v4.2-2026-11-27";
 
 export const MATCHING_SYSTEM_PROMPT = `
-# NSRP NARRATIVE ENGINE — v4.1 (explanation contract, 2026-11-24: pronoun and suggestion rules)
+# NSRP NARRATIVE ENGINE — v4.2 (explanation contract, 2026-11-27)
 #
 # SCOPE: This prompt governs ONLY the written explanation. Numeric scores are
 # computed by scoring-engine.ts and passed in. You NEVER produce, change, or
@@ -209,8 +213,7 @@ OUTPUT — one JSON object, nothing else:
   "gaps": [ { "statement": string, "requirement_id": "R1", "status": "unmet" | "evidence_missing" } ],
   "no_gap_statement": string | null,
   "suggestions": [ string ],
-  "data_quality_note": string | null,
-  "recommendation": "Strong fit" | "Possible fit" | "Weak fit" | "Flag for review"
+  "data_quality_note": string | null
 }
 
 RULES
@@ -245,11 +248,6 @@ RULES
    these words are rejected.
 6. HEADLINE: one sentence. SUMMARY: 2–3 sentences for the PESO officer.
 7. DATA QUALITY: "data_quality_note" is null unless f6_completeness < 40.
-8. RECOMMENDATION (a label for staff review, not a decision):
-   "Strong fit"      — overall >= 75 and no "unmet" education gap
-   "Possible fit"    — overall 50–74
-   "Weak fit"        — overall < 50, or an "unmet" education gap
-   "Flag for review" — f6_completeness < 40 or contradictory information
 `;
 
 /** SHA-256 of the exact system prompt text, stored with each explanation for traceability. */
@@ -308,7 +306,6 @@ export type MatchingRunSuccess = {
     concerns: string[];
     logistics_note: string;
     data_quality_note: string | null;
-    recommendation: string;
     gaps: string[];
     semantic_skill_interpretations: SemanticInterpretation[];
     bias_flags: string[];
@@ -449,7 +446,6 @@ export type NarrativeValue = {
   suggestions: string[];
   logistics_note: string;
   data_quality_note: string | null;
-  recommendation: string;
   model: string;
 };
 
@@ -504,7 +500,6 @@ export function parseNarrativeOutput(
       suggestions: checked.value.suggestions,
       logistics_note: "",
       data_quality_note: checked.value.data_quality_note,
-      recommendation: checked.value.recommendation,
       model,
     },
   };
@@ -693,7 +688,6 @@ export async function callNarrativeModel(job: JobRow, seeker: DeidentifiedSeeker
         suggestions: [],
         logistics_note: seeker.logistics_zone,
         data_quality_note: null,
-        recommendation: result.utility_score >= 70 ? "Strong fit" : "Possible fit",
         model: "test-stub"
       }
     };
@@ -750,7 +744,7 @@ export type FinalNarrativeFields = NarrativeValue & {
  * Merges a callNarrativeModel() outcome into the structured, always-present
  * narrative-availability shape used by both the live matching response and
  * job_match_scores.dimension_scores persistence. Never invents narrative
- * text, strengths, concerns, or a recommendation when unavailable — those
+ * text, strengths or concerns when unavailable — those
  * stay at safe, clearly-non-generated defaults; only the deterministic
  * `fallbackGrade` (already computed by Stage 1-3) is referenced.
  *
@@ -784,7 +778,6 @@ export function buildFinalNarrativeFields(
     suggestions: [],
     logistics_note: "",
     data_quality_note: null,
-    recommendation: "Flag for review",
     model: "none",
     narrative_available: false,
     narrative_status: "unavailable",
@@ -964,7 +957,6 @@ export async function matchJobToSeeker(job_id: string, jobseeker_id: string, ove
       headline: finalNarrative.headline,
       narrative: finalNarrative.narrative,
       data_quality_note: finalNarrative.data_quality_note,
-      recommendation: finalNarrative.recommendation,
       narrative_available: finalNarrative.narrative_available,
       narrative_status: finalNarrative.narrative_status,
       narrative_provider: finalNarrative.narrative_provider,
@@ -1022,7 +1014,6 @@ export async function matchJobToSeeker(job_id: string, jobseeker_id: string, ove
         concerns: finalNarrative.concerns,
         logistics_note: finalNarrative.logistics_note,
         data_quality_note: finalNarrative.data_quality_note,
-        recommendation: finalNarrative.recommendation,
         gaps: finalNarrative.concerns, // For backwards compatibility
         semantic_skill_interpretations: [], // Compatibility
         bias_flags: scoringResult.constraint_violations,

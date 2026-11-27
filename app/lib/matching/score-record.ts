@@ -43,3 +43,18 @@ export function buildScoreRecord(result: ScoreLike, scoringPath: "batch" | "sing
     },
   };
 }
+
+/**
+ * Adviser review Round 3, A2 (2026-11-27): single-pair rows written before
+ * prompt v4.2 may hold the model's "recommendation" label (Strong/Possible/
+ * Weak fit, Flag for review) in dimension_scores. Stored rows are left as they
+ * are; this drops the label wherever dimension_scores leave the server or are
+ * copied, so only the deterministic grade and band reach a screen.
+ */
+export function omitModelRecommendation<T>(dimensionScores: T): T {
+  if (!dimensionScores || typeof dimensionScores !== "object" || Array.isArray(dimensionScores)) return dimensionScores;
+  if (!("recommendation" in dimensionScores)) return dimensionScores;
+  const rest: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(dimensionScores)) if (k !== "recommendation") rest[k] = v;
+  return rest as T;
+}

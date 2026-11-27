@@ -3,6 +3,7 @@ import { runMatching } from "@/lib/matching/agent";
 import { supabaseAdmin } from "@/lib/supabase";
 import { auth } from "@/lib/auth";
 import { isUuid } from "@/lib/postgrest-safe";
+import { omitModelRecommendation } from "@/lib/matching/score-record";
 
 // Single-pair matching runs the LLM narrative stage (cost) and exposes scores:
 // PESO administrators only.
@@ -86,7 +87,7 @@ export async function GET(
       return NextResponse.json({ message: "No match score found" }, { status: 404 });
     }
 
-    return NextResponse.json(data);
+    return NextResponse.json({ ...data, dimension_scores: omitModelRecommendation(data.dimension_scores) });
   } catch (error: unknown) {
     console.error("Matching GET Error:", error);
     return NextResponse.json({ error: "An error occurred fetching the match score" }, { status: 500 });

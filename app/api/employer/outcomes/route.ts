@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
 import { isUuid } from "@/lib/postgrest-safe";
 import { recordHiringOutcome, computeRecalibrationSignal } from "@/lib/matching/employer-feedback";
+import { omitModelRecommendation } from "@/lib/matching/score-record";
 
 export async function POST(req: NextRequest) {
   try {
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
 
     const scoreAtDecision = matchScore?.utility_score ?? null;
-    const dimSnapshot = matchScore?.dimension_scores ?? {};
+    const dimSnapshot = omitModelRecommendation(matchScore?.dimension_scores ?? {});
 
     await recordHiringOutcome(supabaseAdmin, {
       job_id,

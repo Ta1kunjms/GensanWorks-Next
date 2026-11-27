@@ -17,7 +17,8 @@ import { redactContactDetails } from "./redact";
 
 export const NO_GAP_STATEMENT = "No requirement gap established from the supplied information.";
 
-export const RECOMMENDATIONS = ["Strong fit", "Possible fit", "Weak fit", "Flag for review"] as const;
+// A2 (2026-11-27, prompt v4.2): the output has no "recommendation" label. If a
+// model still returns one, it is ignored: never validated, stored or shown.
 
 export type Requirement = { id: string; type: "skill" | "education" | "experience"; text: string };
 export type Evidence = {
@@ -53,7 +54,6 @@ export type StructuredExplanation = {
   no_gap_statement: string | null;
   suggestions: string[];
   data_quality_note: string | null;
-  recommendation: (typeof RECOMMENDATIONS)[number];
 };
 
 export type ValidationReport = {
@@ -355,8 +355,6 @@ export function validateExplanation(raw: unknown, input: ExplanationInput): Vali
 
   const dq = get("data_quality_note");
   if (dq !== null && dq !== undefined && !isStr(dq)) schemaErrors.push("data_quality_note must be a string or null");
-  const rec = get("recommendation");
-  if (!RECOMMENDATIONS.includes(rec as (typeof RECOMMENDATIONS)[number])) schemaErrors.push(`recommendation must be one of ${RECOMMENDATIONS.join(", ")}`);
 
   // Grounding
   const evidenceById = new Map(input.candidate.evidence.map((e) => [e.id, e]));
@@ -475,7 +473,6 @@ export function validateExplanation(raw: unknown, input: ExplanationInput): Vali
       no_gap_statement: gaps.length === 0 ? NO_GAP_STATEMENT : null,
       suggestions,
       data_quality_note: isStr(dq) && dq.trim() ? dq.trim() : null,
-      recommendation: rec as StructuredExplanation["recommendation"],
     },
   };
 }

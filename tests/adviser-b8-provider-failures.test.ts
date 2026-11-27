@@ -24,6 +24,7 @@ const VALID = JSON.stringify({
   no_gap_statement: NO_GAP_STATEMENT,
   suggestions: [],
   data_quality_note: null,
+  // Not part of the v4.2 schema (A2); kept to show that a stray label from a model is ignored.
   recommendation: "Strong fit",
 });
 const UNGROUNDED = JSON.stringify({ ...JSON.parse(VALID), strengths: [{ statement: "Holds a TESDA NC II.", evidence_ids: ["C99"] }] });

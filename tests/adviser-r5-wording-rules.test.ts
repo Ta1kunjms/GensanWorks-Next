@@ -22,12 +22,11 @@ const base = () => ({
   no_gap_statement: NO_GAP_STATEMENT,
   suggestions: ["A cold-storage handling course could strengthen a future application."],
   data_quality_note: null,
-  recommendation: "Strong fit",
 });
 
-describe("v4.1 prompt", () => {
-  it("is a new version and states both rules", () => {
-    assert.equal(MATCHING_PROMPT_VERSION, "nsrp-narrative-v4.1-2026-11-24");
+describe("v4.1 prompt rules", () => {
+  it("are still stated in the current prompt (v4.1 or later)", () => {
+    assert.notEqual(MATCHING_PROMPT_VERSION, "nsrp-narrative-v4.0-2026-11-14");
     assert.match(MATCHING_SYSTEM_PROMPT, /"the candidate" or "they"/);
     assert.match(MATCHING_SYSTEM_PROMPT, /could strengthen a future application/);
     assert.match(MATCHING_SYSTEM_PROMPT, /No gender is supplied and none may be assumed/);
