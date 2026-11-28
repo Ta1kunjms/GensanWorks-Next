@@ -445,6 +445,10 @@ export default function EmployerProfileWizard({
                   <Input name="contactPhone" value={form.contactPhone} onChange={handleChange} placeholder="+63 900 000 0000" />
                 </Field>
               </div>
+              {/* Round 3 Part E (2026-11-28): owner-approved notice; matches EMPLOYER_CONTACT_VISIBLE_AT_STATUSES in app/api/jobseeker/referrals/route.ts. */}
+              <p className="text-xs text-slate-600">
+                Your contact person, phone number, and email will be shown to a job seeker after you move that job seeker&apos;s PESO referral to Interview or Hired.
+              </p>
 
               <div className="mt-2 p-4 rounded-xl border border-amber-100 bg-amber-50 space-y-3">
                 <p className="text-xs font-semibold text-amber-700 uppercase tracking-wider">SRS Form 2A — Prepared By</p>
