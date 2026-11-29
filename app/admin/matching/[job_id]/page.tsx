@@ -475,10 +475,11 @@ function MethodologyInfo() {
             {" "}<code>100 ÷ (1 + e^(−10 × (raw − 0.40)))</code>, so a raw utility of 0.40 gives 50.
             Grades: Excellent ≥ 85, Strong ≥ 80, Good ≥ 65, Fair ≥ 45, Weak below 45.
           </p>
-          <p className="mt-2"><strong>Skill standards:</strong></p>
+          <p className="mt-2"><strong>Skill standards (TF-IDF scorer only — turned off in the pilot build):</strong></p>
           <ul className="list-disc pl-5 space-y-1">
-            <li>Skills are linked to <strong>ESCO</strong> skill identifiers where a mapping exists.</li>
-            <li>Skills with a <strong>TESDA National Competency (NC)</strong> level add +0.10 each to the skill score (at most +0.30), reduced as the skill score approaches its maximum.</li>
+            <li>In the pilot build, F1 uses the work-history title rule; the two items below apply only to the TF-IDF scorer, which is turned off.</li>
+            <li>TF-IDF scorer only: skills are linked to <strong>ESCO</strong> skill identifiers where a mapping exists.</li>
+            <li>TF-IDF scorer only: skills with a <strong>TESDA National Competency (NC)</strong> level add +0.10 each to the skill score (at most +0.30), reduced as the skill score approaches its maximum.</li>
           </ul>
           <p className="mt-2"><strong>Fairness safeguards:</strong></p>
           <ul className="list-disc pl-5 space-y-1">
