@@ -29,7 +29,7 @@ export function EmployerContact({ contact }: { contact?: EmployerContactInfo | n
         <dl className="mt-1 space-y-1 text-sm">
           {rows.map(({ key, icon: Icon, label, value }) => (
             <div key={key} className="flex items-start gap-3">
-              <Icon className="w-4 h-4 text-slate-400 mt-0.5 flex-shrink-0" aria-hidden="true" />
+              <Icon className="w-4 h-4 text-slate-500 mt-0.5 flex-shrink-0" aria-hidden="true" />
               <dt className="sr-only">{label}</dt>
               <dd className="text-slate-700 break-all">
                 {key === "email" ? <a href={`mailto:${value}`} className="text-blue-700 underline">{value}</a> : key === "phone" ? <a href={`tel:${value}`} className="text-blue-700 underline">{value}</a> : value}
