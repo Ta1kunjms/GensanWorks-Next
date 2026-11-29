@@ -274,6 +274,9 @@ _Last updated: 2026-10-20 (master-plan reconstruction session)_
 - **(added 2026-10-20)** `app/api/summary/route.ts:62-63` counts the retired `users` table for totalApplicants, so the homepage shows 0 applicants; should count `jobseekers` (13F).
 - **(added 2026-10-20)** Live gap until M8 is applied: `jobseekers_own_update` + table UPDATE grant let a signed-in jobseeker change any column of their own row via the public API (including `is_active` and consent fields). **Closed 2026-10-20 by M8.**
 
+- **(added 2026-11-29) Known leftovers, "confidence"/"calibration" wording, left unchanged by owner decision:** internal names `ConfidencePip`, `confidence_band`/`confidenceBand` (API field names; visible label is "match-score band"), `calibrateScore()`, `dimension_scores.<f>.confidence` (fixed per-rule preset, not used in the score; Bias Audit tooltip now labels it "rule preset"); TF-IDF-only text `tfidf-scorer.ts` formatBreakdown "Confidence" (reachable only when TF-IDF is on); employer outcomes "recalibration signal" note (`api/employer/outcomes/route.ts`, `employer-feedback.ts`; not displayed); unused `app/lib/matching/calibration-engine.ts`.
+- **(added 2026-11-29)** Admin Bias Audit page colours the score with 72/48 (`app/admin/audit/page.tsx` ~line 540), not the 80/60 band thresholds used everywhere else since A5. Colour only; not changed (outside the approved scope).
+
 ## 6. Next Steps (always current — rewrite, don't append)
 
 **Updated 2026-11-29:** Adviser review Round 3. Branch `adviser-review-2026-11` pushed at `fd97e15` (journal commit after it is local only). **Not merged.**

@@ -548,7 +548,7 @@ export default function BiasAuditPage() {
                           return (
                             <td key={fd} className="px-3 py-3 text-right font-mono text-slate-700 text-xs">
                               {ds ? (
-                                <span title={`raw: ${(ds.raw * 100).toFixed(0)}% · confidence: ${(ds.confidence * 100).toFixed(0)}%`}>
+                                <span title={`raw: ${(ds.raw * 100).toFixed(0)}% · rule preset: ${(ds.confidence * 100).toFixed(0)}% (fixed by the scoring rule; not used in the score)`}>
                                   {fValueLabel(ds.raw)}
                                 </span>
                               ) : (
