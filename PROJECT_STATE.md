@@ -110,6 +110,7 @@ _Last updated: 2026-10-20 (master-plan reconstruction session)_
 | 2026-11-29 | Owner approved pushing `adviser-review-2026-11` and opening the PR; merge NOT approved | Owner Part C decisions 4 |
 | 2026-11-29 | Bias Audit tooltip label "confidence" → "rule preset … (fixed by the scoring rule; not used in the score)"; other confidence/calibration names kept as known leftovers (§5) | Owner Round 3 final brief step 1 |
 | 2026-11-29 | Pre-merge click test not run by Claude Code: logins send passwords from the browser to the Supabase cloud auth host (not a local host), and `npm start` would use `.env.local` (production project per M5). Admin steps are "owner" (no service-role e2e helpers). Merge therefore not done (brief step 6 needs steps 2, 4 and 5) | Safety rules; owner brief step 4 |
+| 2026-11-30 | Owner: env ok (3 flags unset in Production; TF-IDF off); preview click test skipped, owner click-tests production with synthetic accounts and rolls back in Vercel if needed. Bias Audit score colour uses the 80/60 band. Merge to main approved and done (`e21f412`, --no-ff) | Owner 2026-11-30 |
 | 2026-11-27 | A4: "experience related to the vacancy title" = whole-word title containment or a shared non-generic title word (stem match); replaces containment + Jaro-Winkler ≥ 0.40 (and the empty-title match). Feeds no score; precision over recall (QC Inspector for QA Officer no longer counts) | Owner Round 3 A4 |
 
 ## 4. Task History (append-only)
@@ -249,6 +250,7 @@ _Last updated: 2026-10-20 (master-plan reconstruction session)_
 | 2026-11-27 | Claude Code | Round 3 Part E (employer contact after acceptance) | `6917521`: route change + `tests/adviser-r3-e-employer-contact.test.ts` (before acceptance none and contact columns not read; interview/hired returned; other seeker/employer/anonymous nothing). Suite 1,537 / 1,457 / 0 / 80; lint clean |
 | 2026-11-27 | Claude Code | Round 3 Part B (FACTS) | FACTS_ADVISER_REVIEW.md: new "Round 3" section (findings A1–A4 with verified examples, counter correction table, A2 inventory, A4 rule and changed scenarios, Part E, rerun commands, manuscript sentences). Who read the 29 accepted explanations: [UNKNOWN] |
 | 2026-11-27 | Claude Code | Round 3 Part C (merge prep, stopped before push) | 46 commits main..HEAD; local `main` = `origin/main` = `5f69841`, ancestor of the branch. Migrations on branch: only M25, M26. New env vars: MATCHING_TFIDF_SKILL_SCORING_ENABLED (off), NEXT_PUBLIC_REFERRAL_PROTOTYPE_MARK (mark on), MATCHING_NARRATIVE_LIVE_EVAL (test only); Vercel values [UNKNOWN]. `npm run build` ✅ (118 pages). PR text in scratchpad. Not pushed |
+| 2026-11-30 | Claude Code | Round 3 merge and follow-up | `add7cb6` Bias Audit colour via `matchScoreBand()` (+2 tests). Checks on `add7cb6` (2026-11-30T05:19Z): tsc ✅; `npm test` 1,546 / 1,466 pass / 0 fail / 80 skipped; build ✅ 118/118. Merged `adviser-review-2026-11` into main with --no-ff (`e21f412`), pushed `5f69841..e21f412`; Vercel Production deployment success 05:27Z. Production checks (non-mutating, https://gensanworks.vercel.app): 9 public/unauthenticated GETs as expected (pages 200, protected APIs 401, unknown slip 404); `auth-smoke-check.js` 2/3 (the failure is a stale expectation from 2026-03-29: script expects `/login?role=admin`, app redirects to `/login/admin`, middleware unchanged by the merge; script not changed); consent-gate e2e 6/7 first run, the failing test ("signed-out visitors cannot open portal pages", page.goto ERR_ABORTED timeout) passed on one rerun and curl shows the expected single 307. B7 v4.2 rerun: `2026-11-30T05-27-51-163Z` (120b) 5/9 accepted, `2026-11-30T05-33-23-150Z` (20b) 7/9; FACTS gets the comparison table, §3.9.6.3 paragraph and Table C1 row |
 | 2026-11-29 | Claude Code | Round 3 final brief steps 1–5 | Step 1 `fe5184f` (tooltip + `tests/adviser-r3-bias-audit-label.test.ts`; leftovers in §5). Step 2 on `fe5184f` (2026-11-29T13:29Z): tsc ✅; `npm test` 1,544 / 1,464 pass / 0 fail / 80 skipped; `npm run build` ✅ 118/118; pushed `fd97e15..fe5184f` (incl. `b579f3a`). Step 3: GitHub CLI 2.106.0 installed with winget; not logged in (needs browser) → PR skipped. Step 4 BLOCKED, record `manuscript-deliverables/adviser-review/R3-click-test-2026-11-29.md`. Step 5: Vercel CLI installed but not logged in → not checked. Stopped before step 6 (no merge, no production deploy); steps 7–10 not started |
 | 2026-11-29 | Claude Code | Part C owner decisions 1–5 | `54aaf71` Referrals page Employer contact + wizard notice (+ `tests/adviser-r3-e-employer-contact-ui.test.ts`); `67303ac` Sigmoid transformation + TF-IDF-only panel lines; `fd97e15` icon contrast (UI ratchet caught slate-400). On `fd97e15` (2026-11-29): tsc ✅; `npm test` 1,542 / 1,462 pass / 0 fail / 80 skipped; `npm run build` ✅ 118/118. Pushed `2fec435..fd97e15`. PR NOT opened: no `gh` CLI and Chrome extension not connected; owner opens it from the compare link with the prepared text. Vercel preview `https://gensanworks-fn2qgkdhv-ta1kunjms-projects.vercel.app` (deployment protection: Vercel sign-in). Preview DB target [UNKNOWN]. Not merged |
 | 2026-11-28 | Claude Code | Round 3 session close (started 2026-11-27, crossed midnight) | `npm run build` ✅ (118 pages) recorded; journal committed `b8b0187`. Branch 6 Round 3 commits ahead of last session, 12 ahead of `origin/adviser-review-2026-11`, not pushed. Stopped in Part C |
@@ -282,15 +284,15 @@ _Last updated: 2026-10-20 (master-plan reconstruction session)_
 
 ## 6. Next Steps (always current — rewrite, don't append)
 
-**Updated 2026-11-29 (later):** Round 3 final brief stopped before step 6. Branch pushed at `fe5184f` + journal. **Not merged, no production deploy.**
+**Updated 2026-11-30:** Adviser review Round 3 **merged to main (`e21f412`) and deployed to production.** Branch `adviser-review-2026-11` kept.
 
-- **Owner:** Vercel env check by dashboard (step 5): the three names unset or TF-IDF not `true`; also note which Supabase project the Preview environment's `NEXT_PUBLIC_SUPABASE_URL` points to. Reply "env ok".
-- **Owner:** the pre-merge click test (R3-click-test-2026-11-29.md lists the steps), synthetic accounts only, or provide a non-production Supabase project so Claude Code can run the non-admin steps.
-- Then Claude Code: step 6 merge (approved once 2, 4, 5 pass), step 7 production smoke + consent-gate e2e, step 8 Part D steps, step 9 B7 live rerun v4.2 + FACTS paragraph/Table C1 row, step 10 journal.
-- Optional: open the PR from https://github.com/Ta1kunjms/GensanWorks-Next/compare/main...adviser-review-2026-11?expand=1 with the prepared text (or `gh auth login` so Claude Code can).
-- Still open: PESO to confirm what "accepts" means.
+- **Owner:** production click test with synthetic accounts (12-step list in chat 2026-11-30); roll back in Vercel if anything breaks.
+- **Owner:** Part D in the admin screen (steps in chat 2026-11-30): Run Match on one synthetic demo vacancy, then retake Figure 23 (a) and (b) at 1366×768.
+- **Owner:** paste the B7 v4.2 paragraph (§3.9.6.3) and Table C1 row from FACTS Round 3 into the manuscript; note that 120b accepted 5/9 vs 7/9 before.
+- **Owner decision:** `scripts/auth-smoke-check.js` still expects `/login?role=admin` (app uses `/login/admin` since the admin login split); update the expectation or retire the check.
+- **Owner/PESO:** confirm what "accepts" means for employer contact visibility.
+- Optional: PR record (gh installed, not logged in); possible prompt line telling the model not to name credentials found only in the description (ADV-01 still rejected on 120b).
 
-**Part D (after C):** exact admin-screen steps to run matching on one demo vacancy so new score rows carry the new fields (Figure 23).
 
 ---
 
