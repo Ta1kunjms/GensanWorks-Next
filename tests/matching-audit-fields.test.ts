@@ -12,10 +12,12 @@ const read = (file: string) => readFileSync(path.join(process.cwd(), file), "utf
 describe("persisted dimension_scores", () => {
   it("batch path stores f8 and the raw utility", () => {
     const src = read("app/lib/matching/persistence-engine.ts");
-    const block = src.slice(src.indexOf("dimension_scores: res ? {"), src.indexOf("constraint_violations:"));
-    for (const key of ["f1: res.f1", "f2: res.f2", "f3: res.f3", "f7: res.f7", "f8: res.f8", "raw_utility_score: res.utility_score"]) {
+    const block = src.slice(src.indexOf("dimension_scores: res && record ? {"), src.indexOf("constraint_violations:"));
+    for (const key of ["f1: res.f1", "f2: res.f2", "f3: res.f3", "f7: res.f7", "f8: res.f8", "...record.dimension"]) {
       assert.ok(block.includes(key), key);
     }
+    // Round 2 F4: the raw utility now comes from the shared score record.
+    assert.ok(read("app/lib/matching/score-record.ts").includes("raw_utility_score: result.utility_score"));
   });
 
   it("single-candidate path stores f8", () => {

@@ -23,7 +23,7 @@ async function testRefactor() {
       console.log("Concerns:", result.value.result.concerns || result.value.result.gaps);
       console.log("Logistics Note:", result.value.result.logistics_note);
       console.log("Salary Note:", result.value.result.salary_note);
-      console.log("Recommendation:", result.value.result.recommendation);
+      console.log("Grade:", result.value.result.grade);
       
       console.log("\n--- Dimension Breakdown ---");
       console.log("f1 (Skills):", result.value.result.f1?.raw ?? result.value.result.f1);

@@ -312,6 +312,10 @@ export const jobseekerProfileUpdateSchema = z.object({
   isFourPs: z.boolean().optional(),
   householdIdNo: z.string().max(100).nullable().optional(),
 
+  // Contact sharing with matched employers (adviser A2). The route stores the
+  // consent time itself; clients cannot set it.
+  shareContactWithMatchedEmployers: z.boolean().optional(),
+
   // Job Preference (NSRP Form II)
   preferencePartTime: z.boolean().optional(),
   preferenceFullTime: z.boolean().optional(),

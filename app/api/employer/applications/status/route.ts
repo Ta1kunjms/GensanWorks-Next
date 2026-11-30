@@ -4,6 +4,7 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
 import { tryCreateNotification } from "@/lib/notifications";
+import { checkApplicationTransition, normalizeApplicationStatus } from "@/lib/status-transitions";
 
 const schema = z.object({
   applicationId: z.string().uuid().optional(),
@@ -35,9 +36,26 @@ export async function PATCH(req: Request) {
 
   const { applicationId, jobseekerId, jobId, status, rejectionReason, interviewDate } = parsed.data;
 
+  // Adviser review Round 2 (F2): "under_review" is not an application status;
+  // it is stored as "reviewed". Each target row must allow the transition.
+  const storedStatus = normalizeApplicationStatus(status);
+  let current = supabaseAdmin.from("applications").select("id, status").eq("employer_id", user.id);
+  if (applicationId) current = current.eq("id", applicationId);
+  else if (jobseekerId && jobId) current = current.eq("jobseeker_id", jobseekerId).eq("job_id", jobId);
+  else if (jobseekerId) current = current.eq("jobseeker_id", jobseekerId);
+  else return NextResponse.json({ error: "Must provide applicationId or jobseekerId" }, { status: 400 });
+  const { data: currentRows, error: currentError } = await current;
+  if (currentError) {
+    return NextResponse.json({ error: "Failed to update application status" }, { status: 500 });
+  }
+  for (const row of currentRows ?? []) {
+    const transition = checkApplicationTransition("employer", row.status as string | null, storedStatus);
+    if (!transition.ok) return NextResponse.json({ error: transition.error }, { status: 409 });
+  }
+
   // Build the update payload
   const updatePayload: Record<string, unknown> = {
-    status,
+    status: storedStatus,
     updated_at: new Date().toISOString(),
   };
   if (rejectionReason) updatePayload.rejection_reason = rejectionReason;

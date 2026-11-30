@@ -95,7 +95,11 @@ describe("Account anonymization — profile update", () => {
     assert.equal(update.nsrp_id, null);
     assert.equal(update.password_hash, "anonymized");
     assert.equal(update.updated_at, now.toISOString());
-    for (const kept of ["city", "gender", "employment_status", "other_skills", "is_active", "id"]) {
+    // Round 2 F1: sensitive attributes are now cleared too; aggregate fields stay.
+    for (const cleared of ["gender", "religion", "civil_status", "height", "pwd_type", "disability_others"]) {
+      if (cleared in row) assert.equal(update[cleared], null, `${cleared} must be cleared`);
+    }
+    for (const kept of ["city", "employment_status", "other_skills", "is_active", "id"]) {
       assert.ok(!(kept in update), `${kept} must not be changed`);
     }
   });

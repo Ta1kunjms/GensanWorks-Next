@@ -72,6 +72,7 @@ const DEFAULT_RATE_LIMIT_MAX = 60;
 const DEFAULT_RATE_LIMIT_WINDOW = 60000; // 1 minute
 
 import { auth } from "./auth";
+import { isRecentAuthentication } from "./recent-auth";
 
 const USER_ROLES: readonly UserRole[] = ["admin", "employer", "jobseeker"];
 
@@ -100,7 +101,10 @@ async function getAuthenticatedUser(
       name: session.user.name || "",
       role,
       image: session.user.image || undefined,
-      issuedAt: undefined,
+      // Latest real sign-in/verification time from the session amr claim (auth()).
+      // Previously always undefined, which made every requireRecentAuthMinutes
+      // route answer 401 (adviser review Round 1, B13).
+      issuedAt: (session.user as { authenticatedAt?: number }).authenticatedAt,
     };
   } catch (error) {
     console.error("Auth token error:", error);
@@ -157,15 +161,12 @@ export function createApiHandler<TBody = unknown, TQuery = unknown>(
       }
 
       if (options.requireRecentAuthMinutes && user) {
-        const issuedAtMs = user.issuedAt ? user.issuedAt * 1000 : 0;
-        const maxAgeMs = options.requireRecentAuthMinutes * 60 * 1000;
-        const isStale = issuedAtMs <= 0 || Date.now() - issuedAtMs > maxAgeMs;
-
-        if (isStale) {
+        if (!isRecentAuthentication(user.issuedAt, options.requireRecentAuthMinutes)) {
           return errorResponse(
             createApiError(
               ErrorCode.UNAUTHORIZED,
-              "Recent authentication required"
+              "Recent authentication required",
+              `For your security, sign out and sign in again, then retry within ${options.requireRecentAuthMinutes} minutes.`
             ),
             requestId
           );

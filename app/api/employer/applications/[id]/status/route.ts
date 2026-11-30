@@ -9,6 +9,7 @@ import {
 } from "@/lib/api-errors";
 import { employerApplicationStatusUpdateSchema } from "@/lib/validation-schemas";
 import { supabaseAdmin } from "@/lib/supabase";
+import { checkApplicationTransition } from "@/lib/status-transitions";
 import { tryCreateNotification } from "@/lib/notifications";
 import { z } from "zod";
 
@@ -41,7 +42,7 @@ export async function PATCH(
 
       const { data: existing } = await supabaseAdmin
         .from("applications")
-        .select("jobseeker_id, job_id")
+        .select("jobseeker_id, job_id, status")
         .eq("id", id)
         .eq("employer_id", employerId)
         .maybeSingle();
@@ -51,6 +52,12 @@ export async function PATCH(
           createApiError(ErrorCode.NOT_FOUND, "Application not found"),
           ctx.requestId
         );
+      }
+
+      // Adviser review Round 2 (F2): server-side transition rules (lib/status-transitions.ts).
+      const transition = checkApplicationTransition("employer", existing.status, payload.status);
+      if (!transition.ok) {
+        return errorResponse(createApiError(ErrorCode.CONFLICT, transition.error), ctx.requestId);
       }
 
       const { data: updateResult, error: updateError } = await supabaseAdmin

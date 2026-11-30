@@ -113,22 +113,27 @@ describe("Task 13F — password-reset table map (app/api/auth/reset-password/con
   });
 });
 
-describe("Task 13F — account-deletion request table map (app/api/auth/account-deletion/request/route.ts)", () => {
+describe("Task 13F — account-deletion request (app/api/auth/account-deletion/request/route.ts)", () => {
   const source = readSource("app/api/auth/account-deletion/request/route.ts");
 
-  it("maps jobseeker to \"jobseekers\"", () => {
-    assert.match(source, /jobseeker:\s*"jobseekers"/);
-  });
-
-  it("no longer maps jobseeker to \"users\"", () => {
+  // Adviser review Round 2 (F1): the route no longer reads a profile table to
+  // check a password. The legacy password_hash column holds 'auth_managed', so
+  // that check could never pass; the password is verified with Supabase Auth.
+  it("never maps jobseeker to the retired \"users\" table", () => {
     assert.ok(
       !/jobseeker:\s*"users"/.test(source),
       "account-deletion request route must not map jobseeker to \"users\""
     );
   });
 
-  it("password-verification behavior is untouched (verifyPassword still called against password_hash)", () => {
-    assert.match(source, /verifyPassword\(currentPassword, userData\.password_hash/);
+  it("verifies the password with Supabase Auth, not the legacy password_hash column", () => {
+    assert.match(source, /reauth\.verifyPassword\(/);
+    assert.ok(!/verifyPassword\(currentPassword, userData\.password_hash/.test(source));
+    assert.ok(!/select\("password_hash"\)/.test(source));
+  });
+
+  it("keeps the recent-authentication requirement", () => {
+    assert.match(source, /requireRecentAuthMinutes: 30/);
   });
 });
 

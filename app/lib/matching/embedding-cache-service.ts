@@ -13,6 +13,7 @@
  */
 
 import { supabaseAdmin } from "@/lib/supabase";
+import { redactContactDetails } from "./redact";
 
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY || "";
 const OPENAI_EMBED_URL = "https://api.openai.com/v1/embeddings";
@@ -31,7 +32,9 @@ const sessionCache = new Map<string, number[]>();
  *   4. Returns null if all sources fail (Jaro-Winkler fallback will handle it)
  */
 export async function getOrGenerateEmbedding(skill: string): Promise<number[] | null> {
-  const term = skill.toLowerCase().trim();
+  // Adviser review Round 2 (F5): no email, phone or link is sent to OpenAI,
+  // stored as a cache key, or written to logs.
+  const term = redactContactDetails(skill).toLowerCase().trim();
   if (!term) return null;
 
   // 1. Session cache

@@ -164,6 +164,11 @@ export async function POST(req: Request) {
       .single();
 
     if (inserted.error || !inserted.data) {
+      // 23505 = unique violation on (jobseeker_id, job_id): a second click that
+      // raced the first. Same answer as the check above (adviser review F2).
+      if (inserted.error?.code === "23505") {
+        return NextResponse.json({ error: "You already applied to this job" }, { status: 409 });
+      }
       return NextResponse.json({ error: "Failed to create application" }, { status: 500 });
     }
 

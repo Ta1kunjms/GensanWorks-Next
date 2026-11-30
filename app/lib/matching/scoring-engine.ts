@@ -19,6 +19,7 @@ import { checkRoleEquivalence } from "./ai-correction-service";
 import { TFIDFScorer, type ProficiencyLevel, type ScoredMatch } from "./tfidf-scorer";
 import { skillMapper } from "./skill-taxonomy-mapper";
 import type { BehavioralSignal } from "./behavioral-signals";
+import { matchScoreBand } from "./score-bands";
 
 // ─── Vague Skill Terms ────────────────────────────────────────────────────────
 
@@ -99,6 +100,8 @@ export type SkillExplanation = {
   domain_cluster_bonus?: number;
   vague_skill_warnings?: string[];
   specificity_score?: number;
+  /** How f1 was computed (adviser review Round 2, F6). */
+  skill_fit_method?: "title_rule" | "tfidf" | "tfidf_no_listed_skills" | "no_listed_skills_default";
 };
 
 export type VacancyPayload = {
@@ -362,8 +365,8 @@ export function calibrateScore(rawScore: number): {
   const calibrated = 1 / (1 + Math.exp(-10 * (rawScore - 0.40)));
   const final_score = Math.round(calibrated * 10000) / 100;
   const percentile_rank = Math.round(calibrated * 1000) / 1000;
-  const confidence_band: "low" | "medium" | "high" =
-    final_score >= 80 ? "high" : final_score >= 60 ? "medium" : "low";
+  // Match-score band (stored as confidence_band for compatibility): 80 / 60.
+  const confidence_band: "low" | "medium" | "high" = matchScoreBand(final_score);
   return { final_score, percentile_rank, confidence_band };
 }
 
@@ -467,11 +470,12 @@ function scoreSkillFit(
           top_contributing_skills: match.topContributors.map(c => c.term),
           missing_critical_skills: [],
           score_breakdown: {},
+          skill_fit_method: "tfidf_no_listed_skills",
         },
       };
     }
     const score = 0.3;
-    return { score: { raw: score, confidence: 0.8, weighted: score * w }, explanation: emptyExplanation };
+    return { score: { raw: score, confidence: 0.8, weighted: score * w }, explanation: { ...emptyExplanation, skill_fit_method: "no_listed_skills_default" } };
   }
 
   const vacancyTitle = (vacancy.title || "").toLowerCase();
@@ -577,6 +581,7 @@ function scoreSkillFit(
       domain_cluster_bonus,
       vague_skill_warnings: vagueAdj.vague_skill_warnings,
       specificity_score: vagueAdj.specificity_score,
+      skill_fit_method: "tfidf",
     };
 
     return {
@@ -598,6 +603,7 @@ function scoreSkillFit(
       ...emptyExplanation,
       vague_skill_warnings: vagueAdj.vague_skill_warnings,
       specificity_score: vagueAdj.specificity_score,
+      skill_fit_method: "title_rule",
     },
   };
 }
@@ -607,25 +613,57 @@ function scoreSkillFit(
 // should NOT score the same as a Software Developer with 6 years for a dev role.
 // Domain relevance multiplier rescales years score by work history alignment.
 
+// Adviser review Round 3, A4 (2026-11-27): which work history counts as
+// "experience related to the vacancy title" (narrative evidence and the stored
+// relevant_experience_months; not used in any score).
+// Old rule: title containment (an EMPTY title also matched) or Jaro-Winkler
+// similarity >= 0.40 between whole titles. Nearly any two titles reach 0.40, so
+// every B7 history entry counted, e.g. "Food Service Assistant" for "Network
+// Administrator" (0.61) and "Fish Processing Line Worker" for "Software
+// Developer" (0.58).
+// New rule: a non-empty title is related when one title contains the other as
+// whole words, or the two titles share a word that is not a generic role word
+// (assistant, officer, staff, worker, ...). Words match when equal or when they
+// share a 5-letter prefix (accountant/accounting, finance/financial) or a
+// 4-letter prefix covering all but 2 letters of the shorter word
+// (welder/welding, driver/driving). Related titles without a shared word (e.g.
+// "QC Inspector" for "Quality Assurance Officer") are not counted; the model
+// still sees the title and the total months.
+const GENERIC_TITLE_WORDS = new Set([
+  "assistant", "aide", "helper", "staff", "worker", "crew", "associate", "officer", "head", "chief", "lead",
+  "supervisor", "manager", "coordinator", "specialist", "technician", "representative", "clerk", "operator",
+  "attendant", "junior", "senior", "general", "line", "trainee", "apprentice", "intern", "part", "time", "full",
+  "contract", "contractual", "temporary", "casual", "service", "services", "operations", "and", "the", "for", "with",
+]);
+const titleWordList = (t: string) => t.toLowerCase().normalize("NFKD").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const meaningfulTitleWords = (t: string) => titleWordList(t).filter((w) => w.length >= 3 && !GENERIC_TITLE_WORDS.has(w) && !/^\d+$/.test(w) && !/^(i|ii|iii|iv|v)$/.test(w));
+function sameTitleWord(a: string, b: string): boolean {
+  if (a === b) return true;
+  let p = 0;
+  while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  return p >= 5 || (p >= 4 && p >= Math.min(a.length, b.length) - 2);
+}
+export function isRelatedWorkTitle(roleTitle: string | null | undefined, vacancyTitle: string | null | undefined): boolean {
+  const role = titleWordList(roleTitle ?? "").join(" ");
+  const vac = titleWordList(vacancyTitle ?? "").join(" ");
+  if (!role || !vac) return false;
+  if (` ${role} `.includes(` ${vac} `) || ` ${vac} `.includes(` ${role} `)) return true;
+  const vw = meaningfulTitleWords(vac);
+  const rw = meaningfulTitleWords(role);
+  return vw.some((a) => rw.some((b) => sameTitleWord(a, b)));
+}
+
 function computeDomainRelevantMonths(
   seeker: DeidentifiedSeeker,
   vacancy: VacancyPayload
 ): { domain_relevant_months: number; total_experience_months: number } {
-  const vacancyTitle = (vacancy.title || "").toLowerCase();
   let relevantMonths = 0;
   let totalMonths = 0;
 
   for (const exp of seeker.work_history) {
     const months = exp.months || 0;
     totalMonths += months;
-
-    const titleNorm = (exp.role_title || "").toLowerCase();
-    const directMatch = titleNorm.includes(vacancyTitle) || vacancyTitle.includes(titleNorm);
-    const sim = directMatch ? 1.0 : jaroWinklerSimilarity(normalizeSkill(vacancyTitle), normalizeSkill(titleNorm));
-
-    if (directMatch || sim >= 0.40) {
-      relevantMonths += months;
-    }
+    if (isRelatedWorkTitle(exp.role_title, vacancy.title)) relevantMonths += months;
   }
 
   return { domain_relevant_months: relevantMonths, total_experience_months: totalMonths };

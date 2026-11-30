@@ -17,6 +17,20 @@ export const PROFILE_TABLES: Record<AnonymizableRole, string> = {
   jobseeker: "jobseekers",
 };
 
+/**
+ * Storage locations that hold one user's uploads, matching the upload routes:
+ * resumes/{id}/… (resumes and chat attachments), jobseeker-documents/{id}/…
+ * (licence photos), employer-documents/{id}/{type}/…, profile-images/{role}/{id}/….
+ */
+export function userStoragePrefixes(role: AnonymizableRole, userId: string): Array<{ bucket: string; prefix: string }> {
+  return [
+    { bucket: "resumes", prefix: userId },
+    { bucket: "jobseeker-documents", prefix: userId },
+    { bucket: "employer-documents", prefix: userId },
+    { bucket: "profile-images", prefix: `${role}/${userId}` },
+  ];
+}
+
 export function anonymizedEmail(userId: string): string {
   return `deleted+${userId}@${ANONYMIZED_EMAIL_DOMAIN}`;
 }
@@ -42,6 +56,21 @@ const DIRECT_IDENTIFIERS: Record<AnonymizableRole, Record<string, unknown>> = {
     nsrp_id: null,
     profile_image: null,
     profile_embedding: null,
+    // Sensitive personal attributes (adviser review Round 2, F1). City and
+    // province are kept on purpose: they feed aggregate labour-market reports.
+    gender: null,
+    religion: null,
+    civil_status: null,
+    height: null,
+    is_pwd: false,
+    pwd_type: null,
+    pwd_type_others: null,
+    disability_visual: false,
+    disability_speech: false,
+    disability_mental: false,
+    disability_hearing: false,
+    disability_physical: false,
+    disability_others: null,
   },
   employer: {
     contact_person: null,

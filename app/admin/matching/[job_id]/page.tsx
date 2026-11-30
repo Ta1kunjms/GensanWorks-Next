@@ -19,6 +19,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { formatScoreDerivation } from "@/lib/matching/score-explainer";
+import { MATCH_SCORE_BAND_LABEL, TRANSFORMED_SCORE_LABEL } from "@/lib/matching/score-bands";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -279,9 +280,9 @@ function InsightPanel({
 function ConfidencePip({ band }: { band?: "low" | "medium" | "high" }) {
   if (!band) return null;
   const config = {
-    high:   { color: "bg-emerald-500", label: "High Confidence" },
-    medium: { color: "bg-amber-400",   label: "Medium Confidence" },
-    low:    { color: "bg-rose-400",    label: "Low Confidence" },
+    high:   { color: "bg-emerald-500", label: MATCH_SCORE_BAND_LABEL.high },
+    medium: { color: "bg-amber-400",   label: MATCH_SCORE_BAND_LABEL.medium },
+    low:    { color: "bg-rose-400",    label: MATCH_SCORE_BAND_LABEL.low },
   }[band];
   return (
     <div className="flex items-center gap-1.5">
@@ -299,7 +300,7 @@ function ScoreBadge({ score, finalScore, band }: { score: number; finalScore?: n
       <span className="text-2xl font-bold tabular-nums">{display.toFixed(1)}</span>
       <span className="text-xs font-medium opacity-70">/ 100</span>
       {finalScore !== undefined && (
-        <span className="text-xs opacity-60 font-medium">Calibrated</span>
+        <span className="text-xs opacity-60 font-medium">Transformed</span>
       )}
       <ConfidencePip band={band} />
     </div>
@@ -474,10 +475,11 @@ function MethodologyInfo() {
             {" "}<code>100 ÷ (1 + e^(−10 × (raw − 0.40)))</code>, so a raw utility of 0.40 gives 50.
             Grades: Excellent ≥ 85, Strong ≥ 80, Good ≥ 65, Fair ≥ 45, Weak below 45.
           </p>
-          <p className="mt-2"><strong>Skill standards:</strong></p>
+          <p className="mt-2"><strong>Skill standards (TF-IDF scorer only — turned off in the pilot build):</strong></p>
           <ul className="list-disc pl-5 space-y-1">
-            <li>Skills are linked to <strong>ESCO</strong> skill identifiers where a mapping exists.</li>
-            <li>Skills with a <strong>TESDA National Competency (NC)</strong> level add +0.10 each to the skill score (at most +0.30), reduced as the skill score approaches its maximum.</li>
+            <li>In the pilot build, F1 uses the work-history title rule; the two items below apply only to the TF-IDF scorer, which is turned off.</li>
+            <li>TF-IDF scorer only: skills are linked to <strong>ESCO</strong> skill identifiers where a mapping exists.</li>
+            <li>TF-IDF scorer only: skills with a <strong>TESDA National Competency (NC)</strong> level add +0.10 each to the skill score (at most +0.30), reduced as the skill score approaches its maximum.</li>
           </ul>
           <p className="mt-2"><strong>Fairness safeguards:</strong></p>
           <ul className="list-disc pl-5 space-y-1">
@@ -715,7 +717,7 @@ export default function AdminMatchingReportPage() {
                 <Building2 className="w-4 h-4" aria-hidden="true" /> {jobTitle} <span className="text-muted-foreground">•</span> {employerName}
               </span>
               <span className="mt-1 flex items-center gap-1.5 text-xs">
-                <ListChecks className="w-3 h-3" aria-hidden="true" /> AI-assisted suggestion · Semantic Hybrid Ranking Engine · Calibrated Scores. Rankings support staff review; people make every referral and hiring decision.
+                <ListChecks className="w-3 h-3" aria-hidden="true" /> AI-assisted suggestion · Semantic Hybrid Ranking Engine · Transformed Match Scores. Rankings support staff review; people make every referral and hiring decision.
               </span>
             </>
           }
@@ -812,7 +814,7 @@ export default function AdminMatchingReportPage() {
                 <div className="flex flex-col lg:flex-row gap-8">
                   {/* Left Column: Main candidate overview */}
                   <div className="flex-1 space-y-6">
-                    {/* Header: Rank, Name, ID, Status & Calibrated Score */}
+                    {/* Header: Rank, Name, ID, Status & Transformed Match Score */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-6 border-b border-slate-100">
                       <div className="flex items-center gap-4">
                         <div className="w-9 h-9 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-sm shrink-0">
@@ -833,10 +835,10 @@ export default function AdminMatchingReportPage() {
                         </div>
                       </div>
 
-                      {/* Calibrated Score Box placed inside Header */}
+                      {/* Transformed Match Score box placed inside Header */}
                       <div className="bg-slate-50 border border-slate-100 rounded-lg px-5 py-3 flex items-center gap-4 shadow-sm shrink-0 sm:ml-auto">
                         <div className="text-right">
-                          <div className="text-xs font-medium text-muted-foreground leading-none">Calibrated Score</div>
+                          <div className="text-xs font-medium text-muted-foreground leading-none">{TRANSFORMED_SCORE_LABEL}</div>
                           <div className="flex items-center justify-end gap-1.5 mt-1.5">
                             <span className={`w-1.5 h-1.5 rounded-full ${
                               candidate.confidence_band === "high" ? "bg-emerald-500" :
@@ -846,8 +848,7 @@ export default function AdminMatchingReportPage() {
                               candidate.confidence_band === "high" ? "text-emerald-600" :
                               candidate.confidence_band === "medium" ? "text-amber-500" : "text-rose-500"
                             }`}>
-                              {candidate.confidence_band === "high" ? "High Confidence" :
-                               candidate.confidence_band === "medium" ? "Medium Confidence" : "Low Confidence"}
+                              {MATCH_SCORE_BAND_LABEL[candidate.confidence_band ?? "low"]}
                             </span>
                           </div>
                         </div>

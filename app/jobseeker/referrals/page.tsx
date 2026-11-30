@@ -17,6 +17,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmployerContact, type EmployerContactInfo } from "./employer-contact";
 
 type ReferralSlip = {
   id: string;
@@ -28,6 +29,8 @@ type ReferralSlip = {
   jobTitle: string;
   employerName: string;
   employerAddress: string;
+  /** Present only when the referral is at Interview or Hired (server-enforced). */
+  employerContact?: EmployerContactInfo;
 };
 
 export default function JobseekerReferralsPage() {
@@ -136,6 +139,8 @@ export default function JobseekerReferralsPage() {
                       <p className="text-slate-600 line-clamp-2">{slip.employerAddress}</p>
                     </div>
                   </div>
+
+                  <EmployerContact contact={slip.employerContact} />
 
                   <div className="flex items-center gap-3 text-sm pt-2 border-t border-slate-100">
                     <Calendar className="w-4 h-4 text-slate-400" />

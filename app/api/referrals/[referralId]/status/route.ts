@@ -6,6 +6,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { logAuditAction } from "@/lib/audit";
 import { isUuid } from "@/lib/postgrest-safe";
 import { referralDbStatus, referralStatusLabel as normalizeReferralStatus } from "@/lib/referral-status";
+import { checkApplicationTransition, checkReferralTransition, type ActorRole } from "@/lib/status-transitions";
 
 const patchReferralStatusSchema = z
   .object({
@@ -93,6 +94,15 @@ export async function PATCH(req: Request, context: { params: Promise<{ referralI
       return NextResponse.json({ error: "Referral not found", requestId }, { status: 404 });
     }
 
+    // Adviser review Round 2 (F2): server-side transition rules. Employers move a
+    // referral forward only; a final referral (hired/rejected/withdrawn) cannot be
+    // reopened by an employer. PESO admins may correct any status.
+    const actor = identity.role as ActorRole;
+    const referralTransition = checkReferralTransition(actor, referralDbStatus(existing.data.status), referralDbStatus(normalizedStatus));
+    if (!referralTransition.ok) {
+      return NextResponse.json({ error: referralTransition.error, requestId }, { status: 409 });
+    }
+
     // referrals has no remarks column; feedback is kept in the audit trail.
     const updated = await supabaseAdmin
       .from("referrals")
@@ -110,28 +120,25 @@ export async function PATCH(req: Request, context: { params: Promise<{ referralI
 
     const applicationStatus = mapReferralToApplicationStatus(normalizedStatus);
 
-    if (updated.data.application_id) {
+    // The linked application follows the referral only when that move is itself
+    // allowed (e.g. an application the job seeker withdrew is not reopened).
+    const linked = updated.data.application_id
+      ? await supabaseAdmin.from("applications").select("id, status").eq("id", updated.data.application_id).maybeSingle()
+      : await supabaseAdmin
+          .from("applications")
+          .select("id, status")
+          .eq("jobseeker_id", updated.data.jobseeker_id)
+          .eq("job_id", updated.data.job_id)
+          .eq("employer_id", updated.data.employer_id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+    if (linked.data && checkApplicationTransition(actor, linked.data.status as string | null, applicationStatus).ok) {
       await supabaseAdmin
         .from("applications")
         .update({ status: applicationStatus, updated_at: new Date().toISOString() })
-        .eq("id", updated.data.application_id);
-    } else {
-      const found = await supabaseAdmin
-        .from("applications")
-        .select("*")
-        .eq("jobseeker_id", updated.data.jobseeker_id)
-        .eq("job_id", updated.data.job_id)
-        .eq("employer_id", updated.data.employer_id)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (found.data) {
-        await supabaseAdmin
-          .from("applications")
-          .update({ status: applicationStatus, updated_at: new Date().toISOString() })
-          .eq("id", found.data.id);
-      }
+        .eq("id", linked.data.id);
     }
 
     if (normalizedStatus === "Hired") {

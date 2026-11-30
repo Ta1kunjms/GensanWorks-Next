@@ -98,7 +98,8 @@ export function AccountSecurityPanel() {
 
       const payload = (await response.json()) as RequestResponse;
       if (!response.ok) {
-        setError(payload.error ?? "Failed to schedule account deletion");
+        // errorResponse() puts the plain-language text in `message`.
+        setError(payload.message ?? payload.error ?? "Failed to schedule account deletion");
         return;
       }
 
@@ -224,18 +225,22 @@ export function AccountSecurityPanel() {
       ) : (
         <form onSubmit={submitDeletionRequest} className="space-y-4">
           <p className="text-sm text-slate-600">
-            Request account deletion. Your account will be permanently deleted after a 7-day grace period.
+            Request account deletion. After a 7-day waiting period PESO deactivates your account; your personal details are removed later, after the retention period. You must have signed in within the last 30 minutes.
           </p>
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">Current Password</label>
+            <label htmlFor="deletion-current-password" className="mb-1 block text-sm font-medium text-slate-700">Current Password</label>
             <input
+              id="deletion-current-password"
               type="password"
-              required
+              aria-describedby="deletion-current-password-hint"
               value={currentPassword}
               onChange={(event) => setCurrentPassword(event.target.value)}
               className="w-full rounded border border-slate-300 px-3 py-2"
               placeholder="Enter current password"
             />
+            <p id="deletion-current-password-hint" className="mt-1 text-xs text-slate-500">
+              Leave blank only if you sign in with Google.
+            </p>
           </div>
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700">Reason (optional)</label>

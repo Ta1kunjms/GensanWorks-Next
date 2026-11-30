@@ -91,11 +91,19 @@ describe("RBAC Authorization for /api/matching/narrative", () => {
     assert.equal(data.error, "Forbidden: You can only request narratives for jobs you own.");
   });
 
-  it("4. An employer requesting a narrative for a job they own is allowed", async () => {
+  it("4. An employer requesting a narrative for a job they own is allowed (after PESO sent the report)", async () => {
     __setMockAuthSession({ user: { id: "employer-1", role: "employer" } });
 
-    // Mock DB response: job is owned by employer-1
+    // Mock DB response: job is owned by employer-1, and (adviser review F3)
+    // PESO has sent the match report for it (audit_logs matching_report_sent).
     (supabaseAdmin as any).from = (table: string) => {
+      if (table === "audit_logs") {
+        const chain: any = {
+          select: () => chain, eq: () => chain, in: () => chain,
+          order: async () => ({ data: [{ resource_id: "job-owned", created_at: "2026-11-20T00:00:00Z" }], error: null }),
+        };
+        return chain;
+      }
       if (table === "jobs") {
         return {
           select: () => ({

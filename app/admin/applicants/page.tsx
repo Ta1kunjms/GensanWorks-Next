@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { formatDate } from "@/lib/utils";
 import { RefreshCw, X, UserPlus, FileCheck, Search, Printer, CheckCircle2, MessageSquare, Plus, QrCode as QrCodeIcon, ChevronDown } from "lucide-react";
 import QRCode from "qrcode";
+import { PROTOTYPE_REFERRAL_MARK, isReferralPrototypeMarkEnabled } from "@/lib/prototype-mark";
 import {
   Dialog,
   DialogContent,
@@ -552,6 +553,11 @@ export default function AdminApplicantsPage() {
               {/* Printable Referral Slip */}
               <div className="overflow-y-auto max-h-[50vh] bg-slate-100 p-4 rounded-lg border border-slate-200 print:max-h-none print:p-0 print:border-none print:bg-white">
                 <div id="referral-slip" className="bg-white border-2 border-slate-900 p-6 sm:p-8 rounded-sm shadow-sm font-serif max-w-xl mx-auto space-y-6 sm:space-y-8 relative overflow-hidden print:p-10 print:max-w-2xl print:space-y-10 print:border-none print:shadow-none">
+                  {isReferralPrototypeMarkEnabled() && (
+                    <p className="border-2 border-red-700 py-1 text-center text-xs font-bold uppercase tracking-wide text-red-700 font-sans">
+                      {PROTOTYPE_REFERRAL_MARK}
+                    </p>
+                  )}
                   {/* Watermark/Logo */}
                   <div className="absolute top-0 right-0 p-6 opacity-5 print:p-8">
                      <FileCheck className="h-32 w-32 print:h-48 print:w-48" />

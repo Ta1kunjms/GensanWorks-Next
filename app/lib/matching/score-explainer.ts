@@ -135,11 +135,11 @@ export function formatScoreDerivation(
     return `${(weighted * 100).toFixed(1)}`;
   }).filter(Boolean).join(' + ')} = ${(rawUtility * 100).toFixed(1)}`);
 
-  const calibrated = 1 / (1 + Math.exp(-10 * (rawUtility - 0.40)));
-  const finalScore = Math.round(calibrated * 100);
+  const transformed = 1 / (1 + Math.exp(-10 * (rawUtility - 0.40)));
+  const finalScore = Math.round(transformed * 100);
   const grade = gradeFromScore(finalScore);
 
-  lines.push(`Sigmoid calibration: sigmoid(${(rawUtility * 100).toFixed(1)}/100, center=40%, steepness=10) = ${(calibrated * 100).toFixed(0)}/100`);
+  lines.push(`Sigmoid transformation: sigmoid(${(rawUtility * 100).toFixed(1)}/100, center=40%, steepness=10) = ${(transformed * 100).toFixed(0)}/100`);
   lines.push(`Final score: ${finalScore}/100 — Grade: ${grade}`);
 
   return lines.join('\n');
