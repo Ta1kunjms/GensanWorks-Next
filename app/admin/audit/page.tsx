@@ -17,6 +17,15 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { matchScoreBand, type MatchScoreBand } from "@/lib/matching/score-bands";
+
+// Score colour follows the match-score band (High >= 80, Medium 60 to < 80, Low < 60),
+// the same thresholds as every other screen (adviser review A5; was 72/48 here).
+const BAND_SCORE_TEXT_CLASS: Record<MatchScoreBand, string> = {
+  high: "text-emerald-600",
+  medium: "text-amber-600",
+  low: "text-red-600",
+};
 
 const DIMENSIONS = ["gender", "age_bracket", "logistics_zone", "education_level"] as const;
 
@@ -536,10 +545,7 @@ export default function BiasAuditPage() {
                           <div className="text-[11px] text-slate-400 font-mono truncate max-w-[180px]">{c.email}</div>
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <span className={`font-bold ${
-                            (c.finalScore ?? c.suitabilityScore) >= 72 ? "text-emerald-600" :
-                            (c.finalScore ?? c.suitabilityScore) >= 48 ? "text-amber-600" : "text-red-600"
-                          }`}>
+                          <span className={`font-bold ${BAND_SCORE_TEXT_CLASS[matchScoreBand((c.finalScore ?? c.suitabilityScore) || 0)]}`}>
                             {((c.finalScore ?? c.suitabilityScore) || 0).toFixed(0)}
                           </span>
                         </td>

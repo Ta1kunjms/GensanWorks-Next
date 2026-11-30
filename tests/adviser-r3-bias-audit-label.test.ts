@@ -29,3 +29,21 @@ describe("Bias Audit dimension tooltip label", () => {
     assert.equal(r.utility_score, Math.round(sum * 10000) / 100);
   });
 });
+
+describe("Bias Audit score colour uses the match-score band thresholds", () => {
+  it("the page colours by matchScoreBand and no longer uses 72/48", () => {
+    const src = readFileSync("app/admin/audit/page.tsx", "utf8");
+    assert.match(src, /BAND_SCORE_TEXT_CLASS\[matchScoreBand\(\(c\.finalScore \?\? c\.suitabilityScore\) \|\| 0\)\]/);
+    assert.doesNotMatch(src, />=\s*72\b|>=\s*48\b/);
+  });
+
+  it("High is 80 and above, Medium 60 to below 80, Low below 60", async () => {
+    const { matchScoreBand } = await import("@/lib/matching/score-bands");
+    assert.equal(matchScoreBand(80), "high");
+    assert.equal(matchScoreBand(79.99), "medium");
+    assert.equal(matchScoreBand(72), "medium");
+    assert.equal(matchScoreBand(60), "medium");
+    assert.equal(matchScoreBand(59.99), "low");
+    assert.equal(matchScoreBand(48), "low");
+  });
+});
