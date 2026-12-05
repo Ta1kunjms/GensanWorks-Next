@@ -32,7 +32,9 @@ async function check(name, fn) {
       throw new Error(`expected redirect 302/307, got ${res.status}`);
     }
     const location = res.headers.get("location") || "";
-    if (!location.includes("/login?role=admin")) {
+    // Signed-out admins go to the dedicated admin login page (/login/admin),
+    // which replaced /login?role=admin; middleware is the source of truth.
+    if (!/\/login\/admin(?:$|[?#])/.test(location)) {
       throw new Error(`unexpected location header: ${location}`);
     }
   });

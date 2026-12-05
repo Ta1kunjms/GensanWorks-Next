@@ -4,10 +4,13 @@ import { auth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
 
 // PESO (2026-11): the job seeker may see the employer's contact person, phone
-// and email "once the employer accepts a referral". What PESO means by
-// "accepts" is PENDING CONFIRMATION; until PESO confirms, a referral counts as
-// accepted at these statuses (referral statuses are stored lowercase, decision
-// 2026-10-22). Change this list if PESO defines "accepts" differently.
+// and email "once the employer accepts a referral". PESO answer 2026-12-01
+// (Mr. Don Rey Orantoy, PESO staff): whether the employer "accepts" depends on
+// the employer's evaluation, and PESO must receive a timely status update. The
+// employer's status update is therefore the signal: contact is visible once the
+// employer moves the referral to one of these statuses (stored lowercase,
+// decision 2026-10-22). See FACTS_ADVISER_REVIEW.md, "PESO answers 2026-12-01
+// to 2026-12-04".
 const EMPLOYER_CONTACT_VISIBLE_AT_STATUSES: readonly string[] = ["interview", "hired"];
 
 type EmployerContact = { contactPerson: string | null; phone: string | null; email: string | null };
